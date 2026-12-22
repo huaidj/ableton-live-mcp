@@ -8,6 +8,7 @@ master export.
 """
 
 import json
+import math
 import time
 
 from mcp.server.fastmcp import Context
@@ -15,6 +16,7 @@ from mcp.types import ToolAnnotations
 
 from ..app import mcp
 from ..connection import get_ableton_connection
+from . import bounce_guard as guard
 
 # Real-time recording blocks a server worker for its whole duration; refuse
 # anything that would sleep unreasonably long (a typo'd end_beat at 82 BPM can
@@ -33,64 +35,80 @@ def record_section(
     """Bounce a section of the arrangement to an audio file WITHOUT the Export
     dialog, so you can hear an internal signal. Creates a temporary audio track,
     routes its input to `source` ("Resampling" = the master output, or a track's
-    name for that track's output), arms it, and records from start_beat to end_beat
-    in REAL TIME (a 4-bar section takes about 4 bars of wall-clock; capped at
-    5 minutes). Returns the recorded WAV path. Set cleanup=False to keep the
-    recording track. Runs the transport and adds an arrangement clip."""
-    if end_beat <= start_beat:
-        raise ValueError("end_beat must be greater than start_beat")
+    name for that track's output). Stop transport, disarm other tracks and disable
+    loop and punch first. Record in real time for up to five minutes, with a
+    short tail for host latency. The file may remain locked by Live. Set
+    cleanup=False to keep the recording track. Moves both transport positions.
+    Inspect any retained track after a failure before another attempt."""
+    if not (math.isfinite(start_beat) and math.isfinite(end_beat) and 0 <= start_beat < end_beat):
+        raise ValueError("Require 0 <= start_beat < end_beat, both finite")
     conn = get_ableton_connection()
-    tempo = conn.send_command("get_session_info").get("tempo", 120.0)
-    duration = (end_beat - start_beat) * 60.0 / tempo
+    send = conn.send_command
+    duration = (end_beat - start_beat) * 60.0 / send("get_session_info")["tempo"]
     if duration > MAX_RECORD_SECONDS:
-        raise ValueError(
-            f"Section is {duration:.0f}s of real-time recording at {tempo:g} BPM; "
-            f"the cap is {MAX_RECORD_SECONDS:.0f}s. Record a shorter range."
-        )
+        raise ValueError(f"Recording exceeds {MAX_RECORD_SECONDS} seconds")
+    song_id, index = guard.prepare(conn, start_beat, source)
+    guard.verify(song_id)
+    created = send("create_audio_track", {"index": -1})
+    if created.get("index", created.get("track_count", 0) - 1) != index:
+        raise RuntimeError("Unexpected track position. Inspect the new audio track.")
+    track_id = guard.identity(index)
 
-    created = conn.send_command("create_audio_track", {"index": -1})
-    # create_audio_track appends at the end; the new track is the last regular track.
-    track_index = created.get("index")
-    if track_index is None and created.get("track_count"):
-        track_index = created["track_count"] - 1
-    if track_index is None:
-        raise RuntimeError("Could not create an audio track for the bounce")
-    result = {"track_index": track_index, "source": source}
+    def verify():
+        guard.verify(song_id, index, track_id)
+
+    track = {"track_index": index}
+    result = dict(track, source=source)
+    started = armed = False
     try:
-        conn.send_command("set_track_name", {"track_index": track_index, "name": "Bounce"})
-        conn.send_command(
-            "set_track_routing",
-            {"track_index": track_index, "field": "input_routing_type", "display_name": source},
-        )
-        # Monitoring must be OFF before arming: Live's default (Auto) feeds the
-        # monitored input back to the master while armed - a feedback loop that
-        # overdrives the bounce when recording Resampling.
-        conn.send_command("set_track_monitoring", {"track_index": track_index, "state": 2})
-        conn.send_command("set_track_arm", {"track_index": track_index, "arm": True})
-        conn.send_command("set_current_song_time", {"time": start_beat})
-        conn.send_command("set_record_mode", {"enabled": True})
-        conn.send_command("start_playback")
+        verify()
+        send("set_track_name", dict(track, name="Bounce"))
+        send("set_track_monitoring", dict(track, state=2))
+        send("set_track_routing", dict(track, field="input_routing_type", display_name=source))
+        routing = send("get_track_routing", track)
+        if routing["monitoring"] != 2 or routing["input_routing_type"]["display_name"] != source:
+            raise RuntimeError("Capture routing or monitoring mismatch")
+        verify()
+        armed = True
+        send("set_track_arm", dict(track, arm=True))
+        tracks = send("get_session_snapshot")["tracks"]
+        if [t["index"] for t in tracks if t["armed"]] != [index]:
+            raise RuntimeError("Unexpected record arms")
+        guard.check_position(start_beat)
+        verify()
+        started = True
+        send("set_record_mode", {"enabled": True})
+        send("start_playback")
         time.sleep(duration + 0.4)
-        conn.send_command("set_record_mode", {"enabled": False})
-        conn.send_command("stop_playback")
-
-        clips = conn.send_command("get_arrangement_clips", {"track_index": track_index}).get(
-            "clips", []
-        )
-        recorded = [c for c in clips if c.get("is_audio_clip") and c.get("file_path")]
-        result["file_path"] = recorded[-1]["file_path"] if recorded else None
-        if not result["file_path"]:
-            result["note"] = (
-                "No recorded file found - check that the track armed and input "
-                "routing accepted the source."
-            )
     finally:
-        if cleanup:
+        # Never perform an index-based cleanup after a Set switch.
+        guard.verify(song_id)
+        if started:
             try:
-                conn.send_command("delete_track", {"track_index": track_index})
-                result["cleaned_up"] = True
-            except Exception as cleanup_err:
-                # Don't mask an in-flight error with a cleanup failure.
-                result["cleaned_up"] = False
-                result["cleanup_error"] = str(cleanup_err)
+                send("set_record_mode", {"enabled": False})
+            finally:
+                send("stop_playback")
+        verify()
+        if armed:
+            send("set_track_arm", dict(track, arm=False))
+    clips = send("get_arrangement_clips", track)["clips"]
+    captured = [c for c in clips if c.get("is_audio_clip") and c.get("file_path")]
+    if len(captured) != 1 or abs(captured[0]["start_time"] - start_beat) > 0.05:
+        raise RuntimeError("Capture missing or misaligned. Track retained for inspection.")
+    result.update(
+        file_path=captured[0]["file_path"],
+        start_time=captured[0]["start_time"],
+        end_time=captured[0].get("end_time"),
+        requested_end=end_beat,
+    )
+    if (captured[0].get("end_time") or 0) < end_beat - 0.05:
+        raise RuntimeError("Short capture. Track retained for inspection.")
+    if cleanup:
+        verify()
+        info = send("get_track_info", track)
+        if info.get("name") != "Bounce" or any(slot.get("has_clip") for slot in info["clip_slots"]):
+            raise RuntimeError("Capture track was edited. Retained for inspection.")
+        verify()
+        send("delete_track", track)
+        result["cleaned_up"] = True
     return json.dumps(result, indent=2)

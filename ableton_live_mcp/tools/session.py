@@ -162,8 +162,8 @@ def undo(ctx: Context) -> str:
 
     This mutates the set and may remove newly created content or restore deleted
     content. It has no target parameter: Live chooses the top undo-history entry.
-    Use redo to reapply an accidental undo. Prefer batch_commands for related
-    edits so one undo reverts the group.
+    Remote undo can corrupt Live history. Avoid this command. Group related
+    steps with batch_commands and verify the resulting state.
     """
     get_ableton_connection().send_command("undo")
     return "Undone"
@@ -171,7 +171,7 @@ def undo(ctx: Context) -> str:
 
 @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
 def redo(ctx: Context) -> str:
-    """Redo the last undone action in Live."""
+    """Redo the last undone action in Live. Avoid remote history changes."""
     get_ableton_connection().send_command("redo")
     return "Redone"
 
@@ -187,8 +187,8 @@ def batch_commands(ctx: Context, commands: list[dict]) -> str:
      {"type": "create_midi_track", "params": {"index": -1}}].
     Composite tools (record_section, load_drum_kit, apply_recipe, save_set, the
     generate_* tools) are NOT batchable - they orchestrate multiple commands
-    server-side. Prefer this for multi-step edits: fewer round-trips, one undo
-    reverts all.
+    server-side. Inspect state after any failure. A batch does not automatically
+    roll back earlier steps.
     """
     result = get_ableton_connection().send_command("batch", {"commands": commands})
     return json.dumps(result, indent=2)
@@ -198,8 +198,18 @@ def batch_commands(ctx: Context, commands: list[dict]) -> str:
 def capture_midi(ctx: Context) -> str:
     """Grab recently played MIDI into a new clip (Live's Capture MIDI). Requires
     that MIDI was recently played into an armed/monitored track."""
+    from ..lom_backend import dispatch
+
+    ready = dispatch(
+        dict(op="get", path="live_set", object_type="Song", member="can_capture_midi"),
+        "python",
+    )
+    if ready.get("status") != "ok" or not ready.get("value"):
+        return json.dumps(
+            {"status": "unsupported", "reason": "No verified MIDI capture buffer", "written": False}
+        )
     get_ableton_connection().send_command("capture_midi")
-    return "Captured recent MIDI"
+    return "Capture MIDI requested. Read the destination clip to verify the notes."
 
 
 @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))

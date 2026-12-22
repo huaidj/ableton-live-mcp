@@ -31,6 +31,33 @@ def _send(backend, payload):
                 ),
             }
     try:
+        if (
+            payload.get("op") == "observe"
+            and payload.get("object_type") == "Track"
+            and payload.get("member") == "is_showing_chains"
+        ):
+            # Live 12.4 can raise on both add and remove for tracks without a rack.
+            # can_show_chains can also be false on a folded Rack, so check both.
+            probe = dict(op="get", path=payload["path"], object_type="Track", owner=OWNER)
+            conn = get_ableton_connection()
+            flag = conn.send_command("lom_request", dict(probe, member="can_show_chains"))
+            if flag.get("status") == "ok" and flag.get("value") is False:
+                devices = conn.send_command(
+                    "lom_request", dict(probe, member="devices", limit=1024)
+                )
+                target = devices.get("target") or {}
+                if (
+                    devices.get("status") == "ok"
+                    and target.get("identity") == payload.get("expected_identity")
+                    and not devices.get("next_offset")
+                    and not any(d.get("object_type") == "RackDevice" for d in devices["value"])
+                ):
+                    return {
+                        "status": "unsupported",
+                        "target": target,
+                        "reason": "This track has no visible chains or rack to observe",
+                        "write_may_have_occurred": False,
+                    }
         result = get_ableton_connection().send_command("lom_request", payload)
         if payload.get("op") == "observe" and result.get("subscription_id"):
             _used.add(backend)

@@ -70,7 +70,7 @@ Conventions:
 - If every command suddenly times out, a modal dialog is open in Live (e.g. the
   trial nag) - it freezes the Remote Script until dismissed. Ask the user to
   press Enter in Live, then retry.
-- undo/redo are available; prefer batch_commands so one undo reverts a whole edit.
+- Avoid bridge undo/redo. Preserve a copy and verify edits with explicit readback.
 """
 
 mcp = FastMCP("Ableton Live MCP Server", lifespan=server_lifespan, instructions=INSTRUCTIONS)

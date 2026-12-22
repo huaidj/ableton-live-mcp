@@ -33,7 +33,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp[cli]>=1.29.1,<2",
-    "av>=16.1,<19",
+    "av>=16.1,!=18.1.0,<19",
     # Security floors for dependencies already pulled in by the MCP/CLI stack.
     # Keep old shared environments from satisfying this release with audited
     # vulnerable versions. Reassess these alongside uv.lock when upgrading.

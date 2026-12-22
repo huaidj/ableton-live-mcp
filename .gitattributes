@@ -1,0 +1,8 @@
+# Keep remote payloads and binaries consistent across clones and source archives.
+*.py text eol=lf
+*.js text eol=lf
+*.amxd binary
+*.maxpat text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+**/lom_schema.json text eol=lf

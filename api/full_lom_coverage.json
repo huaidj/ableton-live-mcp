@@ -39,7 +39,7 @@
     "ableton_live_mcp/lom_schema.json": "7d62bd0687ff59134bd2a449a4c08fd190dfbd88badcd7bd8bdf346374af9f2c",
     "ableton_live_mcp/lom_catalog.py": "9c3a43156a9316e732e0beabad7ba81541bc4875c4365f518c89cdf7e374eba0",
     "ableton_live_mcp/lom_effects.py": "8e97f3f9a9d9667d6e89496f261f320d4659e7aa9754a22d40c25a0f80735c87",
-    "ableton_live_mcp/lom_backend.py": "27305bc385a35cf5ff7973ffacd8ac30e5f53b5e3dc9da7f8aa54fa24944698b",
+    "ableton_live_mcp/lom_backend.py": "103998b7f93ed1860af5ad244b17ab57cab37d37113306a848875edf588e24c7",
     "ableton_live_mcp/lom_runtime.py": "263ba371ce879eb9792eebcda208ac527d943baad0f6af3c7e3a0f912eb32798",
     "ableton_live_mcp/remote_script/__init__.py": "cbb292276b3071f4755a343fd1aca6d432090683b7300f8a5baf97916dfb5b6e",
     "ableton_live_mcp/tools/lom.py": "1cbfef08be7d735edf81d6c0463ba6a52c57eb67638d831262626c3506185304",

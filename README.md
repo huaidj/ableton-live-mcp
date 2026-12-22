@@ -1,291 +1,114 @@
-> Full LOM development candidate: **1.8.1+fullapi.2**, **175 tools**, all **45 objects / 588 declared members / 1107 documented operations** wired through bounded gateways. The original upstream installation commands below still install upstream 1.8.1. This is an independent candidate; actual runtime support and acceptance remain version/fixture-specific. See [implementation plan](FULL_LOM_PLAN.md) and [API evidence stages](API_ROADMAP.md).
+# Ableton Live MCP + CLI · Full LOM
 
-## Full official API setup
+[简体中文](README.zh-CN.md) · [175 tools](TOOLS.md) · [Live test results](NATIVE_VALIDATION.md) · [Similar projects](RELATED_PROJECTS.md) · [License](LICENSE)
 
-```console
-uv sync --frozen --extra dev
-uv run ableton-live-mcp install --replace
-uv run ableton-live-mcp install-max
+Inspect a Live Set, build a drum pattern, edit MIDI by note ID, automate a device or record an internal audio track. An agent can use MCP over stdio. A shell script can use the same tools through a JSON command line.
+
+This is HuaiDJ’s independent development branch of [wstierhout/ableton-live-mcp](https://github.com/wstierhout/ableton-live-mcp). It uses a **Python MIDI Remote Script** and an optional **Max for Live LiveAPI** device. Both expose parts of the [Live Object Model](https://docs.cycling74.com/apiref/lom/). The separate [Ableton Extensions SDK](https://www.ableton.com/en/live/extensions/) runs JavaScript extensions. This branch has no dependency on that SDK.
+
+**Status** · Tested on Windows with Live 12.4.16 Suite. The CLI lists 175 MCP tools and permits 172 through one-shot or session mode. The [native ledger](api/native_evidence.csv) distinguishes reads, listener registration, previews and actual calls. Some actions require a specific device or hardware. Use a disposable Set for first writes.
+
+## Install this branch
+
+You need Git, [uv](https://docs.astral.sh/uv/) and Python 3.10 or later. These commands use the locked checkout. Installing the upstream package from PyPI gives you a different build.
+
+```sh
+git clone --branch feat/full-lom-api --single-branch https://github.com/huaidj/ableton-live-mcp.git
+cd ableton-live-mcp
+uv sync --frozen
+uv run --frozen ableton-live-mcp list
+uv run --frozen ableton-live-mcp install
 ```
 
-Check Live's actual User Library. An explicit `--user-library` argument must name
-the full library directory, including `User Library`, rather than its parent.
-The installer preserves changed files before replacement and checks every helper
-and schema file. Reload the matching Remote Script at a safe host boundary.
+1. If Live uses a custom library, pass `--user-library` and its full absolute directory to both `install` and `doctor`. Review any existing version before using `--replace`. The installer keeps recovery copies.
+2. After saving your work, restart Live. In **Settings → Tempo & MIDI → MIDI**, select **AbletonMCP** in a free Control Surface row. Set Input and Output to **None**.
+3. Open a test Set, then run the two checks below. A successful doctor checks the installed files and running version. The second command reads actual transport and track counts.
 
-For the official Max backend, load one `LOM_API_Bridge.amxd` from the installed
-User Library MIDI Effects folder in an independent test Set. The complete companion
-folder must remain together. The backend uses Max for Live's built-in Node runtime;
-no npm install is needed. See [companion details](max_bridge/README.md).
-
-Use `lom_describe` to find the exact class/member/access/signature, then
-`lom_resolve` to bind an actual target. `lom_get`, `lom_set`, `lom_call`, and
-`lom_observe` cover documented operations; `lom_poll`/`lom_unobserve` bound the
-observation lifecycle. Writes preview by default and require the resolved identity.
-`lom_capabilities` reports actual exposure separately from behavioral verification.
-
-Use `backend="max"` when a Python dictionary/object calling convention is not
-equivalent. Re-resolve the target on that backend before writing; identities cannot
-be carried across backends. An unknown write result is never retried automatically.
-Older Live builds can lack members from the pinned 12.4.5 documentation. The API
-gateway reports that limit and does not simulate the unavailable operation.
-
-The exact member/operation ledger is [full LOM coverage](api/full_lom_coverage.json).
-Regenerate or check it with `python scripts/audit_lom_coverage.py` (see `--help`).
-[Native validation](NATIVE_VALIDATION.md) separates real Live 12.4.1 results,
-host-specific limitations and pending checks. The latest paired candidate must
-be installed and reloaded together before native acceptance of that revision.
-
-This candidate is distributed as source on the personal fork's
-[`feat/full-lom-api`](https://github.com/yutianyu111602-glitch/ableton-live-mcp/tree/feat/full-lom-api)
-branch. Run the setup commands from that checkout. Its local development version
-is not published to PyPI or the MCP Registry; upstream registry identifiers and
-installation examples below remain upstream metadata.
-
-<!-- mcp-name: io.github.wstierhout/ableton-live-mcp -->
-
-# Ableton Live MCP Server
-
-[![CI](https://github.com/wstierhout/ableton-live-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/wstierhout/ableton-live-mcp/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/wstierhout/ableton-live-mcp)](https://github.com/wstierhout/ableton-live-mcp/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
-[![Glama tool quality](https://glama.ai/mcp/servers/wstierhout/ableton-live-mcp/badges/score.svg)](https://glama.ai/mcp/servers/wstierhout/ableton-live-mcp)
-
-**Website and installation guide: [abletonmcp.com](https://abletonmcp.com)**
-
-Control Ableton Live from an AI assistant. This is a Model Context Protocol (MCP)
-server that gives Claude, Cursor, Codex, or any MCP client 175 tools for building
-tracks, editing MIDI, loading instruments and effects, mixing, and mastering inside
-a running Ableton Live set, plus offline tools that read and diff saved `.als`
-project files with Live closed.
-
-A Remote Script runs inside Live and exposes the Live API over a local socket. The
-MCP server turns that into typed, validated tools that an AI can call correctly,
-with per-tool documentation, read-only and destructive hints, and workflow prompts.
-
-## Quickstart
-
-You need Ableton Live 11 or 12, Python 3.10+, and [uv](https://docs.astral.sh/uv/)
-(`brew install uv`).
-
-**1. Register the MCP server.**
-
-Codex (local desktop, CLI or IDE host):
-
-```bash
-codex mcp add ableton -- uvx mcp-server-ableton-live@1.8.1
-codex mcp list
+```sh
+uv run --frozen ableton-live-mcp doctor --json
+uv run --frozen ableton-live-mcp call get_session_info
 ```
 
-For manual configuration and troubleshooting, see the [Codex guide](https://abletonmcp.com/docs/codex/).
+Already using [AgentBridge](https://github.com/huaidj/live-agent-bridge)? An [optional Windows co-host](integration/agentbridge/README.md) can run the Python handlers under a compatible AgentBridge 1.0.0. Choose one owner for port 9877. When co-hosting, leave the additional control surface unassigned.
 
-Claude Code:
+### Optional Max backend
 
-```bash
-claude mcp add AbletonMCP -s user -- uvx mcp-server-ableton-live@1.8.1
-```
+Run `uv run --frozen ableton-live-mcp install-max`. Keep the six companion files together. Load **one** `LOM_API_Bridge.amxd` from User Library → Presets → MIDI Effects → LOM API Bridge on a MIDI track in the target Set. This needs Max for Live. If another version is installed, use `--destination` with an unused directory and load that exact copy. Only one instance can own port 9878. [Device and protocol](max_bridge/README.md)
 
-Claude Desktop or Cursor, in the `mcpServers` block of the config file:
+## Connect an agent
+
+Use the absolute executable from this checkout. Running it **without arguments** starts the MCP stdio server. This example uses a Windows path. On macOS use the executable in `.venv/bin/`.
 
 ```json
 {
   "mcpServers": {
-    "AbletonMCP": {
-      "command": "uvx",
-      "args": ["mcp-server-ableton-live@1.8.1"]
+    "ableton": {
+      "command": "D:/MusicTools/ableton-live-mcp/.venv/Scripts/ableton-live-mcp.exe",
+      "args": []
     }
   }
 }
 ```
 
-(To run an unreleased revision instead, use
-`uvx --from git+https://github.com/wstierhout/ableton-live-mcp ableton-live-mcp`.)
+Restart the client after updating the server. To narrow the tool list, set the client environment variable `ABLETON_TOOLSETS` to a comma-separated list such as `session,tracks,clips,lom`. Saved-file analysis works with Live closed.
 
-**2. Install the Remote Script.** This copies the Live-side script into your User
-Library:
+**First prompt to try**
 
-```bash
-uvx mcp-server-ableton-live@1.8.1 install
+> Use the Ableton MCP to read get_test_context and get_session_snapshot. Tell me the tempo, track names and devices. Leave playback, selection and musical content unchanged.
+
+## Use the CLI
+
+Run these from the checkout. JSON examples work in PowerShell 7 and POSIX shells. Use `--stdin` for file input or shell quoting problems.
+
+```sh
+uv run --frozen ableton-live-mcp describe get_clip_snapshot
+uv run --frozen ableton-live-mcp call get_test_context
+uv run --frozen ableton-live-mcp call get_session_snapshot
+uv run --frozen ableton-live-mcp call lom_get --args '{"backend":"max","path":"live_set","object_type":"Song","member":"tempo"}'
 ```
 
-Then activate the bridge in Live:
+For a write, first verify that track 0 is a MIDI track and slot 0 is empty in a throwaway Set. The grid command **replaces notes** in an occupied slot. Indices start at zero. Musical positions use beats.
 
-1. Fully restart Ableton Live.
-2. Open **Settings > Tempo & MIDI**, then find the **MIDI** section and its
-   **Control Surface** list.
-3. In an unused **Control Surface** row, select **AbletonMCP**. Leave existing
-   hardware controller rows unchanged.
-4. In that same row, set **Input: None** and **Output: None**.
-
-Link is a separate Settings page in current Live versions. In older versions, look
-under **Link, Tempo & MIDI** (or **Link/MIDI**) in Settings/Preferences, then find
-the MIDI section.
-
-This selection is required for every MCP client. Installation copies
-the Remote Script; selecting the Control Surface starts it inside Live. The bridge
-uses a local socket, so its row does not need hardware MIDI input/output ports.
-
-Run the installer again after upgrading the package so
-the Live-side script stays version-matched. See Ableton's
-[guide to third-party Remote Scripts](https://help.ableton.com/hc/en-us/articles/209072009-Installing-third-party-remote-scripts)
-if the entry does not appear.
-
-**3. Check the setup.**
-
-```bash
-uvx mcp-server-ableton-live@1.8.1 doctor --json
+```sh
+uv run --frozen ableton-live-mcp call get_track_info --args '{"track_index":0}'
+uv run --frozen ableton-live-mcp call write_drum_grid --write --args '{"track_index":0,"clip_index":0,"grid":"kick: X...X...X...X...\nsnare: ....x.......x..."}'
+uv run --frozen ableton-live-mcp call get_clip_snapshot --args '{"track_index":0,"clip_index":0}'
 ```
 
-Use the same `--user-library "/path/to/User Library"` for install and doctor if your
-library has moved. If an older/different script exists, installation stops: review
-it before adding `--replace`. A unique backup is retained. Restart Live before
-diagnosing; doctor checks both installed bytes and the running bridge version.
-
-**4. Start read-only.** Ask for the tempo and track names without changes. Then,
-in a disposable set, try: "Make a lofi beat at 80 BPM with a dusty drum kit,
-an upright bass, and Rhodes chords, then put a limiter on the master at -1 dB."
-
-## What it can do
-
-| Area | Tools |
+| Mode | Behavior |
 |---|---|
-| Session and transport | session info, one-call session snapshot, play/stop, tempo, tap tempo, time signature, loop, locators and cue navigation, scenes, undo/redo, capture MIDI, song scale, global groove and swing, Ableton Link |
-| Tracks and mixer | create and delete MIDI, audio, and return tracks; delete devices; take lanes; group-track fold; volume, pan, mute, solo, arm, sends; input/output routing; meters |
-| Clips and notes | create clips, write and edit MIDI notes (with probability), quantize with strength, Groove Pool swing, loop, gain, pitch, warp mode |
-| Devices | browse and search by name, load instruments and effects onto any track including Master and Returns, read and set any parameter, sidechain routing, sample preview, rack macro variations, Simpler sample slicing, per-pad drum control, curated device knowledge base |
-| Arrangement | place clips on the timeline, read and delete arrangement clips, write clip automation |
-| Generators | drum patterns in 7 styles, euclidean rhythms, chord progressions, voice-led jazz voicings, 50-plus genre-aware progressions, voice-leading melodies, walking basslines, motif transforms (invert, retrograde, augment), minimalist processes, humanize, one-call session setup |
-| Batch | run many edits in one round trip and one undo step |
-| Audio and analysis | record a section to a WAV without the Export dialog, detect key and scale, scan the mix for problems, diff the session since the last check |
-| Offline (no Live) | summarize, list tracks, extract MIDI, detect key, read mixer and locator detail, diff two versions, lint a saved `.als`, and parse `.adg`/`.adv` racks with edition detection |
-| Recipes | scaffold a genre starter (lofi, house) in one call |
+| `list` / `describe TOOL` | Inspect the enabled names, JSON Schema and CLI policy offline. |
+| `call TOOL --args JSON` or `--stdin` | One request. Commands that change Live require `--write`. For preview tools also pass `"dry_run":false` to apply. |
+| `session` / `session --write` | One JSON object per line. Keep the process open for subscriptions. Stops on EOF or first failure. |
+| Exit status | 0 success, 2 invalid or blocked request, 1 execution failure. Check the returned fields and read back state. |
 
-There are also five workflow prompts (`make_a_beat`, `mix_and_master`, `start_a_track`,
-`sound_design`, `analyze_and_improve`) and a set of server instructions that teach the
-model the conventions before its first call:
-0-based indices, beats for time, 0.85 volume equals 0 dB, and native ranges for
-device parameters.
+Example input for `session`
 
-## Notes
+```jsonl
+{"id":1,"tool":"get_session_info","arguments":{}}
+{"id":2,"tool":"lom_resolve","arguments":{"backend":"python","object_type":"Song","path":"live_set"}}
+```
 
-Every action is a specific tool with validated arguments; there is no arbitrary-code
-path. Some tools still make destructive edits (delete a track, replace a clip's
-notes, overwrite an arrangement region), so save your work before a big session.
+Use the returned `target.identity` as `expected_identity` on the same backend. For observations send `lom_observe`, then `lom_poll` and `lom_unobserve` with the returned subscription ID in that process. Resolve again after a Set change or reload. A timeout can follow an applied edit. Inspect the result before issuing another command.
 
-## Audio analysis and session changes
+## Operating limits
 
-`analyze_audio_file` reads WAV (integer and floating point), AIFF/AIFF-C, FLAC,
-Ogg Vorbis, MP3, AAC and M4A/MP4 (AAC or Apple Lossless) locally. The package installs
-the PyAV decoder dependency. It preserves the file, sample rate, channel layout and
-floating-point headroom; compressed files are measured after decoding. Analysis
-covers the first 30 seconds by default (up to 120 seconds, with a 32-million-sample
-processing budget), and reports when the result is partial. Measurements include
-sample peak and RMS, not LUFS or true peak.
-
-`session_diff` distinguishes renames, reordering and duplicate track names using
-identifiers from the running bridge. Call it before and after an edit; the first
-call establishes the comparison baseline. Installing an updated Remote Script and
-restarting Live keeps the bridge's snapshot format matched to the server.
-
-## Focusing the toolset
-
-The server registers 175 tools. That is a lot for a model to choose from on a small
-task. Set `ABLETON_TOOLSETS` to load only the groups you need, for example
-`ABLETON_TOOLSETS=session,tracks,clips,generators`. Groups (each may span several modules): `session`, `tracks`, `clips`, `devices`,
-`browser`, `arrangement`, `generators`, `audio`, `analysis`, `offline`, `recipes`.
-Unset loads everything.
-
-## Conventions
-
-- Indices are 0-based. Times and lengths are in beats. Volume uses Live's 0.0 to 1.0
-  fader range where 0.85 is 0 dB.
-- Device parameters use each parameter's own range. Read `get_device_parameters`
-  first and check min, max, and the display value before setting.
-- `add_notes_to_clip` replaces the clip's notes. Use `edit_notes` to add or remove a
-  few without touching the rest.
-- Placing a session clip into the arrangement overwrites whatever is under it, which
-  is also how you replace a section.
-- Transport replies report the state before the command ran. Confirm with
-  `get_session_info`.
-
-## Troubleshooting
-
-- `AbletonMCP` is missing from the Control Surface list: the folder has to be named
-  exactly `AbletonMCP`, and Live only scans scripts at startup, so restart it.
-- Every command times out: a dialog is open in Live and it blocks the script. On the
-  trial, that is the startup nag. Dismiss it and retry.
-- Port 9877 is not listening: Live is not running, or the Control Surface is not
-  set. If another program already uses 9877, set `ABLETON_MCP_PORT` in Live's
-  launch environment and `ABLETON_PORT` for the server so both sides match.
-- You cannot export or freeze from a tool: Live's API has no render or freeze
-  function, so those stay manual. For rendered audio, export with the shortcut and
-  analyse the file separately.
-
-## Security
-
-The Remote Script listens on `127.0.0.1:9877` with no authentication. It is bound to
-loopback so only local processes can reach it. Do not forward that port or change the
-bind address to a public interface. See [SECURITY.md](SECURITY.md).
+- The CLI blocks `save_set`, `undo` and `redo`. The Windows save fallback can send a shortcut. Remote undo history can be unsafe. Save manually and use `verify_saved_set` for file verification.
+- `record_section` uses real-time playback. Stop Live, disable loop and punch, disarm every track and use a unique internal source or Resampling. It moves both transport positions and records a short tail. Inspect the returned boundaries. Live may lock the WAV while the clip is retained.
+- Only exposed plug-in parameters are available. Meter values, file samples and listening tests measure different things. No hardware or listening certification is claimed.
+- Keep the unauthenticated local ports on loopback. Trust the MCP client as you would a local editor. [Security notes](SECURITY.md)
 
 ## Development
 
-```
-ableton_live_mcp/
-  server.py        entrypoint: runs the MCP server or a setup subcommand
-  app.py           FastMCP app, lifecycle, and server instructions
-  connection.py    socket client to the Remote Script
-  cli.py           install / uninstall / doctor subcommands
-  tools/           session, tracks, clips, devices, browser, arrangement,
-                   generators, prompts
-  remote_script/
-    __init__.py    the Live-side script and its command dispatch tables
-tests/             protocol, dispatch-contract, and registration tests
+```sh
+uv sync --frozen --extra dev
+uv run --frozen --extra dev pytest -q
+uv run --frozen --extra dev ruff check .
+uv run --frozen --extra dev ruff format --check .
+uv run --frozen python scripts/audit_lom_coverage.py --check
+node --test max_bridge/tests/runtime.test.js
 ```
 
-```bash
-uv run --extra dev pytest      # tests
-uvx ruff check .               # lint
-```
+The pinned [catalogue](api/full_lom_coverage.json) describes 45 classes, 588 members and 1,107 operations. Nine generic LOM tools expose this API within the 175-tool catalogue. `1.8.1+fullapi.2` identifies the paired bridge protocol build. Pin a Git commit for the CLI revision. No PyPI or MCP Registry release of this fork is implied.
 
-CI runs lint, a byte-compile of the Remote Script, and tests on Python 3.10, 3.12,
-3.13, and 3.14.
-
-## Frequently asked questions
-
-### What is the Ableton Live MCP Server?
-
-It is a local Model Context Protocol server that lets AI clients such as Claude,
-Cursor, and Codex inspect and control Ableton Live through typed tools. It can build
-tracks, edit MIDI, load and configure devices, arrange clips, mix a set, and analyze
-saved `.als` projects.
-
-### How is this different from other Ableton MCP servers?
-
-This server exposes 175 specific, validated tools rather than an arbitrary-code
-execution tool. It includes destructive/read-only hints, workflow prompts, built-in
-music generators, mixing and analysis tools, and offline `.als`/`.adg` inspection.
-The Remote Script and MCP package are versioned and tested together.
-
-### Can it work while Ableton Live is closed?
-
-The real-time control tools require Ableton Live and the bundled Remote Script to be
-running. The offline tools can summarize, inspect, lint, extract MIDI from, and diff
-saved `.als`, `.adg`, and `.adv` files without launching Live.
-
-### Which MCP clients are supported?
-
-Any client that can launch a local stdio MCP server can use it, including Claude
-Desktop, Claude Code, Cursor, Codex, and compatible IDEs. The canonical command is
-`uvx mcp-server-ableton-live`.
-
-### Is this an official Ableton product?
-
-No. It is an independent, open-source integration and is not affiliated with or
-endorsed by Ableton.
-
-## Credits and license
-
-MIT licensed, maintained by [Wouter Stierhout](https://github.com/wstierhout).
-See `LICENSE`. Ableton and Live are trademarks of Ableton AG. This independent
-open-source project is not affiliated with or endorsed by Ableton AG.
+Based on work by Siddharth Ahuja and Wouter Stierhout. [MIT license](LICENSE). Ableton and Live are trademarks of Ableton AG. This independent project has no affiliation with or endorsement from Ableton AG.

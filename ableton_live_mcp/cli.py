@@ -218,25 +218,29 @@ def doctor(user_library=None, json_output=False):
     source = _remote_script_source()
     payload = _remote_script_payload()
     installed = dest.is_file()
+    checks = {}
+    for name, raw in payload.items():
+        installed_path = dest.with_name(name)
+        data = (
+            installed_path.read_bytes()
+            if installed_path.is_file() and not installed_path.is_symlink()
+            else None
+        )
+        # Preserve exact hashes for rollback. Git checkouts can differ in line endings.
+        checks[name] = {
+            "expected_sha256": hashlib.sha256(raw).hexdigest(),
+            "installed_sha256": hashlib.sha256(data).hexdigest() if data is not None else None,
+            "byte_exact": data == raw,
+            "matches": data is not None
+            and data.replace(b"\r\n", b"\n") == raw.replace(b"\r\n", b"\n"),
+        }
     report = {
         "package_version": __version__,
         "script_path": str(dest),
         "script_installed": installed,
-        "script_matches_package": all(
-            dest.with_name(name).is_file()
-            and not dest.with_name(name).is_symlink()
-            and dest.with_name(name).read_bytes() == raw
-            for name, raw in payload.items()
-        ),
-        "payload": {
-            name: {
-                "expected_sha256": hashlib.sha256(raw).hexdigest(),
-                "matches": dest.with_name(name).is_file()
-                and not dest.with_name(name).is_symlink()
-                and dest.with_name(name).read_bytes() == raw,
-            }
-            for name, raw in payload.items()
-        },
+        "script_matches_package": all(check["matches"] for check in checks.values()),
+        "script_byte_exact": all(check["byte_exact"] for check in checks.values()),
+        "payload": checks,
         "expected_sha256": hashlib.sha256(source).hexdigest(),
         "host": ABLETON_HOST,
         "port": ABLETON_PORT,
@@ -279,12 +283,34 @@ def doctor(user_library=None, json_output=False):
     return 0 if report["ok"] else 1
 
 
+class _ToolParser(argparse.ArgumentParser):
+    def error(self, message):
+        print(json.dumps({"ok": False, "error": {"code": "invalid_request", "message": message}}))
+        raise SystemExit(2)
+
+
 def run(argv):
-    parser = argparse.ArgumentParser(
+    tool_commands = {"list", "describe", "call", "session"}
+    parser_type = _ToolParser if argv and argv[0] in tool_commands else argparse.ArgumentParser
+    parser = parser_type(
         prog="ableton-live-mcp", description="Run without arguments as an MCP stdio server."
     )
     parser.add_argument("--version", "-V", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list", help="List enabled MCP tool names as JSON, offline")
+    describe = commands.add_parser("describe", help="Print a tool's schema and CLI policy")
+    describe.add_argument("tool")
+    for name, help_text in (
+        ("call", "Call one MCP tool and print a JSON response"),
+        ("session", 'Read JSON lines {"tool":"...", "arguments":{}} until EOF or first failure'),
+    ):
+        sub = commands.add_parser(name, help=help_text, description=help_text, allow_abbrev=False)
+        sub.add_argument("--write", action="store_true", help="Allow changes to the current Set")
+        if name == "call":
+            sub.add_argument("tool")
+            source = sub.add_mutually_exclusive_group()
+            source.add_argument("--args", metavar="JSON", help="Tool arguments as a JSON object")
+            source.add_argument("--stdin", action="store_true", help="Read arguments from stdin")
     for name in ("install", "install-max", "uninstall", "doctor"):
         sub = commands.add_parser(name)
         sub.add_argument("--user-library", help="User Library directory, not Remote Scripts")
@@ -305,6 +331,10 @@ def run(argv):
     try:
         args = vars(parser.parse_args(argv))
         command = args.pop("command")
+        if command in tool_commands:
+            from .cli_tools import run_tools
+
+            return run_tools(command=command, **args)
         return {
             "install": install,
             "install-max": install_max,

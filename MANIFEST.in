@@ -14,3 +14,6 @@ recursive-include max_bridge *.js *.json *.maxpat *.amxd *.md
 include ableton_live_mcp/lom_schema.json
 recursive-include ableton_live_mcp/max_bridge *
 recursive-include api *.json
+include README.zh-CN.md RELATED_PROJECTS.md TOOLS.md
+include api/native_evidence.csv
+recursive-include integration/agentbridge *.py *.md
