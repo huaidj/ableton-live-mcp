@@ -1,6 +1,29 @@
 <!-- mcp-name: io.github.wstierhout/ableton-live-mcp -->
 
-# Ableton Live MCP Server
+# Ableton Live MCP + CLI · HuaiDJ
+
+[English guide](https://github.com/huaidj/ableton-live-mcp/blob/70019fa/README.md) · [简体中文](https://github.com/huaidj/ableton-live-mcp/blob/70019fa/README.zh-CN.md) · [Download / 下载 · 70019fa](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-70019fa)
+
+Inspect a Live Set and automate edits locally. The **70019fa preview** exposes 175 MCP tools and 172 CLI actions. Start with `get_session_info` in a test copy. Verified on Windows with Live 12.4.16 Suite.
+
+在本机读取和编辑 Live 工程。上方预发布版提供 175 个 MCP 工具，CLI 可执行其中 172 项。先用测试副本运行 `get_session_info`。实测环境为 Windows 和 Live 12.4.16 Suite。
+
+```mermaid
+flowchart LR
+    A["Agent / 助手"] --> B["Local MCP / 本机服务"]
+    B --> C["Remote Script / 控制面"]
+    B -.-> D["Max for Live / 可选"]
+    C --> E["Live Set / 工程"]
+    D --> E
+```
+
+[Official Extensions SDK / 官方扩展 SDK](https://ableton.github.io/extensions-sdk/) is separate and not bundled. 官方 SDK 需单独获取。
+
+---
+
+## Upstream baseline · 主分支原版说明
+
+The following instructions describe the upstream baseline. For the HuaiDJ preview use the pinned guides above. 下文对应原版，预发布版请用顶部的固定版本指南。
 
 [![CI](https://github.com/wstierhout/ableton-live-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/wstierhout/ableton-live-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/wstierhout/ableton-live-mcp)](https://github.com/wstierhout/ableton-live-mcp/releases)
