@@ -4,9 +4,9 @@
 
 [English guide](https://github.com/huaidj/ableton-live-mcp/blob/70019fa/README.md) · [简体中文](https://github.com/huaidj/ableton-live-mcp/blob/70019fa/README.zh-CN.md) · [Download / 下载 · 70019fa](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-70019fa)
 
-Inspect a Live Set and automate edits locally. The **70019fa preview** exposes 175 MCP tools and 172 CLI actions. Start with `get_session_info` in a test copy. Verified on Windows with Live 12.4.16 Suite.
+Inspect a Live Set and automate edits locally. The **70019fa public preview** (independent development branch, not a stable release) exposes 175 MCP tools and 172 CLI actions. Start with `get_session_info` in a test copy. Tested only on Windows with Live 12.4.16 Suite; see the [release notes](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-70019fa) for the verified and unverified scope.
 
-在本机读取和编辑 Live 工程。上方预发布版提供 175 个 MCP 工具，CLI 可执行其中 172 项。先用测试副本运行 `get_session_info`。实测环境为 Windows 和 Live 12.4.16 Suite。
+在本机读取和编辑 Live 工程。**70019fa 公开预览版**（独立开发分支，非稳定版）提供 175 个 MCP 工具，CLI 可执行其中 172 项。先用测试副本运行 `get_session_info`。仅在 Windows 的 Live 12.4.16 Suite 上实测；已验证与未验证范围见[发布说明](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-70019fa)。
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
 
 ## Upstream baseline · 主分支原版说明
 
-The following instructions describe the upstream baseline. For the HuaiDJ preview use the pinned guides above. 下文对应原版，预发布版请用顶部的固定版本指南。
+The following instructions describe the upstream baseline. For the HuaiDJ public preview use the pinned guides above. 下文对应原版，当前预览版请用顶部的固定版本指南。
 
 [![CI](https://github.com/wstierhout/ableton-live-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/wstierhout/ableton-live-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/wstierhout/ableton-live-mcp)](https://github.com/wstierhout/ableton-live-mcp/releases)
