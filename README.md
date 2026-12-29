@@ -106,7 +106,7 @@ Resolve again after a Set or selection change. Documented operations in `lom.mem
 After changing tools, reinstall the checkout and run `uv run --no-sync python scripts/agent.py --sync` to update the Skill index before checking it.
 
 ```sh
-uv sync --frozen --no-editable --extra dev
+uv sync --frozen --no-editable --extra dev --reinstall-package mcp-server-ableton-live
 uv run --no-sync python scripts/agent.py --check
 uv run --no-sync pytest -q
 uv run --no-sync ruff check .

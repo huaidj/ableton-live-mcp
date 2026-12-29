@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import platform
 import re
 import subprocess
 import sys
@@ -17,7 +18,10 @@ OFFLINE = "lom_describe"
 ARGUMENTS = {"object_type": "Song", "member": "tempo"}
 
 
-async def probe(config, env, workdir, catalog):
+MAX_READ = {**ARGUMENTS, "path": "live_set", "backend": "max"}
+
+
+async def probe(config, env, workdir, catalog, capabilities):
     params = StdioServerParameters(**config, env=env, cwd=workdir)
     async with stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as session:
@@ -25,6 +29,12 @@ async def probe(config, env, workdir, catalog):
             tools = {t.name: t for t in (await session.list_tools()).tools}
             reply = await session.call_tool(OFFLINE, ARGUMENTS)
             assert not reply.isError
+            info = await session.call_tool("describe_capabilities", {})
+            assert not info.isError and json.loads(info.content[0].text) == capabilities
+            if "MOCK_SNAPSHOT" in env:
+                read = await session.call_tool("lom_get", MAX_READ)
+                assert not read.isError
+                assert json.loads(read.content[0].text) == json.loads(env["MOCK_MAX_REPLY"])
             snapshot = await session.call_tool("get_session_snapshot", {})
             denied = await session.call_tool("set_tempo", {"tempo": 120})
             assert denied.isError and "read-only profile" in denied.content[0].text
@@ -56,8 +66,14 @@ def test_packaged_interfaces(tmp_path):
                 raise connection.AbletonNotConnectedError("mock bridge unavailable")
             return Mock()
 
+        class Max:
+            def request(self, payload):
+                assert payload["op"] == "get" and payload["object_type"] == "Song"
+                assert payload["path"] == "live_set" and payload["member"] == "tempo"
+                return json.loads(os.environ["MOCK_MAX_REPLY"])
+
         connection.get_ableton_connection = connect
-        max_connection.get_max_connection = connect
+        max_connection.get_max_connection = Max
     """),
         encoding="utf-8",
     )
@@ -96,7 +112,19 @@ def test_packaged_interfaces(tmp_path):
     }
     assert metadata == {key: catalog[key] for key in metadata}
     assert listed["version"] == catalog["version"]
-    tools, result, failed = asyncio.run(probe(config, env, tmp_path, catalog))
+    capabilities = json.loads(run(cli, "call", "describe_capabilities"))["result"]
+    assert capabilities["agentPlatform"] == {
+        "system": platform.system(),
+        "machine": platform.machine(),
+    }
+    assert {key: capabilities[key] for key in metadata} == metadata
+    assert capabilities["toolCount"] == len(names)
+    assert sorted(
+        name for group in capabilities["groups"].values() for name in group.split(", ")
+    ) == sorted(names)
+    assert capabilities["lom"] == {k: v for k, v in catalog["lom"].items() if k != "members"}
+    assert capabilities["lom"]["enabledOperations"] == ["get"]
+    tools, result, failed = asyncio.run(probe(config, env, tmp_path, catalog, capabilities))
     assert failed.isError and "mock bridge unavailable" in failed.content[0].text
     failure = subprocess.run(
         [cli, "call", "get_session_snapshot"],
@@ -121,7 +149,20 @@ def test_packaged_interfaces(tmp_path):
         "tracks": [],
     }
     env["MOCK_SNAPSHOT"] = json.dumps(blank)
-    _, _, snapshot = asyncio.run(probe(config, env, tmp_path, catalog))
+    max_reply = {
+        "status": "ok",
+        "target": {
+            "backend": "max",
+            "path": "live_set",
+            "object_type": "Song",
+            "identity": "max:mock:1",
+        },
+        "value": blank["tempo"],
+    }
+    env["MOCK_MAX_REPLY"] = json.dumps(max_reply)
+    response = json.loads(run(cli, "call", "lom_get", "--args", json.dumps(MAX_READ)))
+    assert response["ok"] and response["result"] == max_reply
+    _, _, snapshot = asyncio.run(probe(config, env, tmp_path, catalog, capabilities))
     assert not snapshot.isError and json.loads(snapshot.content[0].text) == blank
     read = json.loads(run(cli, "call", "get_session_snapshot"))
     assert read["ok"] and read["result"] == blank

@@ -6,20 +6,21 @@ first call. Both are pure logic over data the other tools already return.
 """
 
 import json
+import platform
 
 from mcp.server.fastmcp import Context
 from mcp.types import ToolAnnotations
 
 from ..app import mcp
+from ..catalog import contract
 from ..connection import get_ableton_connection
-from ._groups import GROUP_DESCRIPTIONS
+from ._groups import tool_groups
 
 _CONVENTIONS = [
     "Indices are 0-based; times and lengths are in beats.",
     "Volume is Live's 0.0 to 1.0 fader range where 0.85 is 0 dB.",
-    "add_notes_to_clip replaces a clip's notes; use edit_notes for incremental changes.",
-    "Device parameters use each parameter's own range; read get_device_parameters first.",
-    "Transport replies report the pre-command state; confirm with get_session_info.",
+    "Device parameters use their own native ranges.",
+    "Only listed reads are available. A local platform does not establish Live connectivity.",
 ]
 
 
@@ -166,9 +167,21 @@ def session_diff(ctx: Context) -> str:
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
-def describe_capabilities(ctx: Context) -> str:
-    """A high-level map of this server: the tool groups and what each covers, plus
-    the conventions to follow, so you can orient before your first call. Set
-    ABLETON_TOOLSETS to load only some groups. For the current live state, call
-    get_session_snapshot; for mix problems, analyze_mix."""
-    return json.dumps({"groups": GROUP_DESCRIPTIONS, "conventions": _CONVENTIONS}, indent=2)
+async def describe_capabilities(ctx: Context) -> str:
+    """Report this agent's platform and enabled read tools without contacting Live."""
+    catalog = contract(await mcp.list_tools())
+    by_name = tool_groups()
+    groups = {}
+    for tool in catalog["tools"]:
+        group = by_name[tool["name"]]
+        groups.setdefault(group, []).append(tool["name"])
+    summary = {
+        key: catalog[key]
+        for key in ("version", "contractVersion", "profile", "writesAllowed", "toolCount")
+    }
+    summary["groups"] = {group: ", ".join(names) for group, names in sorted(groups.items())}
+    summary["conventions"] = _CONVENTIONS
+    summary["agentPlatform"] = {"system": platform.system(), "machine": platform.machine()}
+    if "lom" in catalog:
+        summary["lom"] = {key: value for key, value in catalog["lom"].items() if key != "members"}
+    return json.dumps(summary, indent=2)

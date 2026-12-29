@@ -1,7 +1,6 @@
 """Export the enabled read-only tool contract as deterministic JSON, without connecting to Live."""
 
 import argparse
-import ast
 import asyncio
 import json
 import sys
@@ -13,19 +12,11 @@ sys.path.insert(0, str(ROOT))
 from ableton_live_mcp import tools  # noqa: E402, F401
 from ableton_live_mcp.app import mcp  # noqa: E402
 from ableton_live_mcp.catalog import contract  # noqa: E402
-from ableton_live_mcp.tools._groups import GROUP_MODULES  # noqa: E402
+from ableton_live_mcp.tools._groups import tool_groups  # noqa: E402
 
 
 def catalogue():
-    groups = {}
-    for group, modules in GROUP_MODULES.items():
-        for module in modules:
-            tree = ast.parse(
-                (ROOT / "ableton_live_mcp/tools" / f"{module}.py").read_text(encoding="utf-8")
-            )
-            for node in tree.body:
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    groups[node.name] = group
+    groups = tool_groups()
     result = contract(asyncio.run(mcp.list_tools()))
     for tool in result["tools"]:
         tool["group"] = groups[tool["name"]]
