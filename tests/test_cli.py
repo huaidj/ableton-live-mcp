@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from ableton_live_mcp import __version__, cli
+from ableton_live_mcp import BRIDGE_VERSION, cli
 
 
 def test_install_creates_missing_remote_scripts_and_is_idempotent(tmp_path):
@@ -57,7 +57,7 @@ def test_doctor_requires_running_and_installed_version_match(tmp_path, monkeypat
     monkeypatch.setattr(cli, "_probe", lambda: {"tempo": 120, "bridge_version": "old"})
     assert cli.doctor(tmp_path, json_output=True) == 1
     capsys.readouterr()
-    monkeypatch.setattr(cli, "_probe", lambda: {"tempo": 120, "bridge_version": __version__})
+    monkeypatch.setattr(cli, "_probe", lambda: {"tempo": 120, "bridge_version": BRIDGE_VERSION})
     assert cli.doctor(tmp_path, json_output=True) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     cli._target(tmp_path).write_bytes(b"old script on disk")

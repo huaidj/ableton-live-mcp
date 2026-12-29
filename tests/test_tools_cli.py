@@ -177,11 +177,11 @@ def test_runtime_failure_once(monkeypatch, capsys):
 
 
 def test_doctor_reports_line_endings_separately_from_content(tmp_path, monkeypatch, capsys):
-    from ableton_live_mcp import __version__
+    from ableton_live_mcp import BRIDGE_VERSION
 
     cli.install(tmp_path)
     capsys.readouterr()
-    monkeypatch.setattr(cli, "_probe", lambda: {"tempo": 120, "bridge_version": __version__})
+    monkeypatch.setattr(cli, "_probe", lambda: {"tempo": 120, "bridge_version": BRIDGE_VERSION})
     script = cli._target(tmp_path)
     raw = script.read_bytes()
     alt = raw.replace(b"\r\n", b"\n") if b"\r\n" in raw else raw.replace(b"\n", b"\r\n")

@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -30,11 +31,14 @@ async def server_lifespan(server: FastMCP) -> AsyncIterator[dict[str, Any]]:
     logger.info("AbletonMCP server starting up")
     # Fire-and-forget: connect retries take up to ~17 s when Live is closed and
     # must not delay the MCP handshake.
-    warmup = asyncio.ensure_future(_connect_on_startup())
+    warmup = None
+    if os.environ.get("ABLETON_MCP_WARMUP", "1") != "0":
+        warmup = asyncio.ensure_future(_connect_on_startup())
     try:
         yield {}
     finally:
-        warmup.cancel()
+        if warmup is not None:
+            warmup.cancel()
         from .lom_backend import cleanup
 
         await anyio.to_thread.run_sync(cleanup)

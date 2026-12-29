@@ -201,7 +201,8 @@ async def _run(command, tool=None, args=None, stdin=False, write=False):
                 mcp, catalog, {"tool": tool, "arguments": arguments}, write=write, session=False
             )
         # Stop at the first failure: later commands may depend on the previous edit.
-        for line in getattr(sys.stdin, "buffer", sys.stdin):
+        stream = getattr(sys.stdin, "buffer", sys.stdin)
+        while line := await asyncio.to_thread(stream.readline):
             if line.strip():
                 status = await _invoke(mcp, catalog, _object(line), write=write, session=True)
                 if status:

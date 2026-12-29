@@ -33,7 +33,7 @@ def test_doctor_rejects_a_mismatched_sidecar_even_with_matching_bridge(
     tmp_path, monkeypatch, capsys
 ):
     cli.install(tmp_path)
-    monkeypatch.setattr(cli, "_probe", lambda: {"bridge_version": cli.__version__, "tempo": 120})
+    monkeypatch.setattr(cli, "_probe", lambda: {"bridge_version": cli.BRIDGE_VERSION, "tempo": 120})
     cli._target(tmp_path).with_name("lom_schema.json").write_bytes(b"{}")
     assert cli.doctor(tmp_path, json_output=True) == 1
     assert '"script_matches_package": false' in capsys.readouterr().out

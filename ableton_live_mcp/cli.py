@@ -10,7 +10,7 @@ import tempfile
 from importlib import resources
 from pathlib import Path
 
-from . import __version__
+from . import BRIDGE_VERSION, __version__
 from .connection import ABLETON_HOST, ABLETON_PORT
 
 SCRIPT_FOLDER = "AbletonMCP"
@@ -129,7 +129,7 @@ def install(user_library=None, replace=False):
         if not target.exists() or target.read_bytes() != source:
             changes.append((target, source))
     if not changes:
-        print(f"Remote Script already matches {__version__}: {dest}")
+        print(f"Remote Script already matches {BRIDGE_VERSION}: {dest}")
         return 0
     if any(target.exists() for target, _ in changes) and not replace:
         raise ValueError(
@@ -157,7 +157,7 @@ def install(user_library=None, replace=False):
             if temporary.exists():
                 temporary.unlink()
     print(
-        f"Installed {__version__}: {dest}\nRestart Live. Select AbletonMCP in Settings > "
+        f"Installed {BRIDGE_VERSION}: {dest}\nRestart Live. Select AbletonMCP in Settings > "
         "Tempo & MIDI > MIDI > Control Surface, Input/Output None. "
         "Older Live versions: Link, Tempo & MIDI or Link/MIDI > MIDI. Then run doctor."
     )
@@ -236,6 +236,7 @@ def doctor(user_library=None, json_output=False):
         }
     report = {
         "package_version": __version__,
+        "expected_bridge_version": BRIDGE_VERSION,
         "script_path": str(dest),
         "script_installed": installed,
         "script_matches_package": all(check["matches"] for check in checks.values()),
@@ -253,7 +254,7 @@ def doctor(user_library=None, json_output=False):
             reachable=True,
             live_version=live.get("live_version"),
             running_script_version=live.get("bridge_version"),
-            running_script_matches=live.get("bridge_version") == __version__,
+            running_script_matches=live.get("bridge_version") == BRIDGE_VERSION,
         )
     except (OSError, ValueError) as exc:
         report["error"] = str(exc)

@@ -70,7 +70,7 @@ def test_version_consistency():
     import re
 
     root = pathlib.Path(__file__).parent.parent
-    from ableton_live_mcp import __version__
+    from ableton_live_mcp import BRIDGE_VERSION, __version__
 
     pyproject = (root / "pyproject.toml").read_text()
     assert re.search(rf'^version = "{re.escape(__version__)}"$', pyproject, re.M), (
@@ -91,7 +91,7 @@ def test_version_consistency():
         config = json.loads((root / "plugins/ableton-live/.mcp.json").read_text())
         assert config["mcpServers"]["ableton"]["args"] == [f"mcp-server-ableton-live@{__version__}"]
     script = (root / "ableton_live_mcp/remote_script/__init__.py").read_text()
-    assert f'BRIDGE_VERSION = "{__version__}"' in script
+    assert f'BRIDGE_VERSION = "{BRIDGE_VERSION}"' in script
 
 
 def test_glama_reviewed_tools_have_documented_input_schemas():
