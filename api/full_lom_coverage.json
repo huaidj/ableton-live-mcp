@@ -48,7 +48,9 @@
     "max_bridge/node_bridge.js": "91b5564923ae2cdcf2a2545fae6f42eb2e85613596ebebb402919a032845fc7e",
     "max_bridge/tests/runtime.test.js": "012c54d8e3f845aa7be6f47d7ae3e285b36754e7431f8e72d2aeb70f9823e0d0",
     "api/lom_inventory.json": "50e43b11c80adfbeb8a47087842584941217d36d07fad4aeacf451ac1ae95e8f",
-    "scripts/audit_lom_coverage.py": "31efe7a1950007b78464a7385383282948bdf5ee48e003bdc0ae8e47ccd9e716"
+    "ableton_live_mcp/catalog.py": "979d316110301760b15438bf01964f553864b76d99e70bceae2b5495e5a0591d",
+    "ableton_live_mcp/app.py": "54595d0cbd239fd2f54ff8ccc07e496e9bcbb88b63df607a3d246bc769cbae49",
+    "scripts/audit_lom_coverage.py": "57fc086b1400206ad65d7903bae0efba36bbf1e16b0c8860ee3262e02797dca0"
   },
   "tool_registration": {
     "count": 175,

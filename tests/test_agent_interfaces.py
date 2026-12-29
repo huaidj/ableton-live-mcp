@@ -55,7 +55,7 @@ def test_packaged_interfaces(tmp_path):
     listed = json.loads(run(cli, "list"))
     tools, result = asyncio.run(probe(config, env, tmp_path))
     assert sorted(names) == listed["result"] == sorted(tools)
-    assert len(names) == listed["count"] == 175
+    assert len(names) == listed["count"] == 54
     described = json.loads(run(cli, "describe", OFFLINE))
     assert described["result"]["inputSchema"] == tools[OFFLINE].inputSchema
     assert described["cliPolicy"] == "read"

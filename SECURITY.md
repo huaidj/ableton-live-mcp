@@ -1,5 +1,13 @@
 # Security
 
+## Read-only profile
+
+MCP and CLI check a fixed allowlist. A positive read hint alone grants nothing.
+There is no profile switch for writes. Toolset selection can only narrow access.
+Offline file readers can still inspect local files accessible to the process.
+Only use trusted clients and authorized data. Setup commands change local
+installation files separately. The raw bridge sockets remain outside this policy.
+
 ## The control socket
 
 The Remote Script opens a TCP socket on `127.0.0.1:9877` so the MCP server can send
@@ -20,8 +28,7 @@ To keep this safe:
 The Max for Live companion uses loopback port 9878. The optional AgentBridge
 co-host uses 9890 for AgentBridge and 9877 for Full LOM. Treat these as
 local control channels. Keep them off public network interfaces and use trusted
-clients only. CLI write flags apply only to CLI requests. A separate MCP client
-or direct local connection has its own controls.
+clients only. Direct local connections do not pass through the MCP policy.
 
 ## Reporting a vulnerability
 

@@ -34,19 +34,19 @@ def calls(monkeypatch):
 def test_real_catalog_and_offline_call(capsys):
     assert cli.run(["list"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert len(set(payload["result"])) == payload["count"] == 175
+    assert len(set(payload["result"])) == payload["count"] == 54
     for name, policy in (
         ("get_session_info", "read"),
-        ("lom_observe", "session"),
-        ("set_tempo", "write"),
-        ("lom_set", "preview"),
-        ("undo", "blocked"),
+        ("lom_get", "read"),
     ):
         assert cli.run(["describe", name]) == 0
         info = json.loads(capsys.readouterr().out)
         assert info["result"]["name"] == name
         assert info["result"]["inputSchema"]["type"] == "object"
         assert info["cliPolicy"] == policy
+    for name in ("lom_observe", "set_tempo", "lom_set", "undo"):
+        assert cli.run(["describe", name]) == 2
+        assert not json.loads(capsys.readouterr().out)["ok"]
     args = json.dumps({"object_type": "Song", "member": "tempo"})
     assert cli.run(["call", "lom_describe", "--args", args]) == 0
     assert json.loads(capsys.readouterr().out)["result"]["name"] == "tempo"
@@ -59,6 +59,9 @@ def test_real_catalog_and_offline_call(capsys):
         ["call", "missing"],
         ["call", "lom_poll", "--args", '{"subscription_id":"python:1"}'],
         ["call", "get_session_info", "--args", "null"],
+        ["call", "get_session_info", "--args", '{"x":1,"x":2}'],
+        ["call", "get_session_info", "--args", '{"x":NaN}'],
+        ["call", "get_session_info", "--write"],
         ["call", "get_session_info", "--args", "[]"],
         ["call", "get_session_info", "--args", '{"bogus":0}'],
         ["call", "set_tempo", "--write"],
@@ -112,25 +115,25 @@ def test_previews_and_lom_effects(calls):
         "value": 123,
         "expected_identity": "python:x:y",
     }
-    assert cli.run(["call", "lom_set", "--args", json.dumps(args)]) == 0
+    assert cli.run(["call", "lom_set", "--args", json.dumps(args)]) == 2
     args["dry_run"] = False
     assert cli.run(["call", "lom_set", "--args", json.dumps(args)]) == 2
-    assert cli.run(["call", "lom_set", "--args", json.dumps(args), "--write"]) == 0
+    assert cli.run(["call", "lom_set", "--args", json.dumps(args), "--write"]) == 2
     args.pop("value")
     args["member"] = "start_playing"
     assert cli.run(["call", "lom_call", "--args", json.dumps(args)]) == 2
     args["member"] = "get_current_beats_song_time"
-    assert cli.run(["call", "lom_call", "--args", json.dumps(args)]) == 0
+    assert cli.run(["call", "lom_call", "--args", json.dumps(args)]) == 2
     args["dry_run"] = "false"
     assert cli.run(["call", "lom_call", "--args", json.dumps(args)]) == 2
-    assert [name for name, _ in calls] == ["lom_set", "lom_set", "lom_call"]
+    assert not calls
 
 
 def test_stdin_unicode(calls, monkeypatch):
-    raw = '{"track_index": 1, "name": "人声"}'.encode("utf-8-sig")
+    raw = '{"query": "人声"}'.encode("utf-8-sig")
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw), encoding="ascii"))
-    assert cli.run(["call", "set_track_name", "--stdin", "--write"]) == 0
-    assert calls == [("set_track_name", {"track_index": 1, "name": "人声"})]
+    assert cli.run(["call", "search_browser", "--stdin"]) == 0
+    assert calls == [("search_browser", {"query": "人声"})]
 
 
 def test_session_stop_and_release(calls, monkeypatch, capsys):
@@ -138,13 +141,13 @@ def test_session_stop_and_release(calls, monkeypatch, capsys):
     monkeypatch.setattr(lom_backend, "cleanup", lambda: closed.append("subscriptions"))
     monkeypatch.setattr(connection, "disconnect_ableton", lambda: closed.append("socket"))
     stream = io.StringIO(
-        '{"id":1,"tool":"lom_poll","arguments":{"subscription_id":"python:x"}}\n'
+        '{"id":1,"tool":"get_session_info","arguments":{}}\n'
         '{"id":2,"tool":"set_tempo","arguments":{"tempo":126}}\n'
         '{"id":3,"tool":"get_session_info"}\n'
     )
     monkeypatch.setattr(sys, "stdin", stream)
     assert cli.run(["session"]) == 2
-    assert calls == [("lom_poll", {"subscription_id": "python:x"})]
+    assert calls == [("get_session_info", {})]
     first, second = map(json.loads, capsys.readouterr().out.splitlines())
     assert first["id"] == 1 and first["ok"]
     assert second["id"] == 2 and not second["ok"]
@@ -158,7 +161,7 @@ def test_stop_on_partial_write(monkeypatch, capsys):
         return [], {"result": json.dumps(result)}
 
     monkeypatch.setattr(mcp, "call_tool", invoke)
-    assert cli.run(["call", "set_tempo", "--write", "--args", '{"tempo":129}']) == 1
+    assert cli.run(["call", "get_session_info"]) == 1
     payload = json.loads(capsys.readouterr().out)
     assert payload["result"] == result and payload["error"]["code"] == "partial"
 
@@ -171,9 +174,9 @@ def test_runtime_failure_once(monkeypatch, capsys):
         raise TimeoutError("unable to establish result")
 
     monkeypatch.setattr(mcp, "call_tool", invoke)
-    assert cli.run(["call", "set_tempo", "--write", "--args", '{"tempo":129}']) == 1
+    assert cli.run(["call", "get_session_info"]) == 1
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "execution_failed"
-    assert calls == ["set_tempo"]
+    assert calls == ["get_session_info"]
 
 
 def test_doctor_reports_line_endings_separately_from_content(tmp_path, monkeypatch, capsys):

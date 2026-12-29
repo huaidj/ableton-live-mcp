@@ -6,6 +6,8 @@ import math
 import sys
 
 from . import __version__
+from .catalog import allowed
+from .catalog import cli_policy as _policy
 
 
 class UsageError(ValueError):
@@ -46,61 +48,17 @@ def _object(raw):
     return value
 
 
-_BLOCKED = {"undo", "redo", "save_set"}
-_PREVIEW = {
-    "lom_call",
-    "lom_set",
-    "modify_notes_by_id",
-    "set_test_device_parameter",
-    "set_plugin_editor_state",
-}
-_SUBSCRIPTIONS = {"lom_observe", "lom_poll", "lom_unobserve"}
-
-
-def _policy(tool):
-    if tool.name in _BLOCKED:
-        return "blocked"
-    if tool.name in _PREVIEW:
-        return "preview"
-    if tool.name in _SUBSCRIPTIONS:
-        return "session"
-    if tool.annotations and tool.annotations.readOnlyHint is True:
-        return "read"
-    return "write"
-
-
-def _check(tool, args, write, session):
+def _check(tool, args):
     from jsonschema import Draft202012Validator
 
-    from .lom_effects import is_mutating_request
-
+    if not allowed(tool):
+        raise UsageError("read-only profile: tool denied")
     if not isinstance(args, dict):
         raise UsageError("arguments must be a JSON object")
     schema = dict(tool.inputSchema, additionalProperties=False)
     error = next(Draft202012Validator(schema).iter_errors(args), None)
     if error:
         raise UsageError(f"{error.json_path}: {error.message}")
-    name, policy = tool.name, _policy(tool)
-    if policy == "session" and not session:
-        raise UsageError("Subscriptions need the session command to keep their owner alive")
-    if policy == "blocked" or (name == "lom_call" and args["member"] in _BLOCKED):
-        raise UsageError("The CLI does not invoke save shortcuts or undo/redo")
-    if name == "batch_commands":
-        for step in args["commands"]:
-            # Batches dispatch raw Remote Script commands. Disallow nested entry points
-            # even when a command name is a wire alias instead of an MCP tool name.
-            kind = step.get("type")
-            if not isinstance(kind, str) or not isinstance(step.get("params", {}), dict):
-                raise UsageError("Each batch item requires a type and optional params object")
-            if kind in _BLOCKED | {"try_save_project", "batch", "batch_commands", "lom_request"}:
-                raise UsageError(f"Disallowed batch command: {kind}")
-    if policy == "preview":
-        if args.get("dry_run", True) is True:
-            return
-        if name == "lom_call" and not is_mutating_request({"op": "call", **args}):
-            return
-    if policy in {"write", "preview"} and not write:
-        raise UsageError(f"{name} requires --write for this request")
 
 
 def _decode(response):
@@ -143,7 +101,7 @@ def _failure(value):
     return None
 
 
-async def _invoke(mcp, catalog, request, *, write, session):
+async def _invoke(mcp, catalog, request):
     name = request.get("tool")
     context = {"tool": name}
     if "id" in request:
@@ -154,7 +112,7 @@ async def _invoke(mcp, catalog, request, *, write, session):
         if not isinstance(name, str) or name not in catalog:
             raise UsageError(f"Unknown or disabled tool: {name!r}")
         args = request.get("arguments", {})
-        _check(catalog[name], args, write, session)
+        _check(catalog[name], args)
     except UsageError as exc:
         return _error("invalid_request", exc, **context)
     try:
@@ -176,7 +134,14 @@ async def _run(command, tool=None, args=None, stdin=False, write=False):
     from .connection import disconnect_ableton
     from .lom_backend import cleanup
 
+    if write:
+        raise UsageError("read-only profile: --write is disabled")
     catalog = {item.name: item for item in await mcp.list_tools()}
+    if command == "catalog":
+        from .catalog import contract
+
+        _emit(ok=True, result=contract(catalog.values()))
+        return 0
     if command == "list":
         _emit(ok=True, version=__version__, count=len(catalog), result=sorted(catalog))
         return 0
@@ -197,14 +162,12 @@ async def _run(command, tool=None, args=None, stdin=False, write=False):
             if stdin:
                 raw = getattr(sys.stdin, "buffer", sys.stdin).read()
             arguments = _object(raw)
-            return await _invoke(
-                mcp, catalog, {"tool": tool, "arguments": arguments}, write=write, session=False
-            )
+            return await _invoke(mcp, catalog, {"tool": tool, "arguments": arguments})
         # Stop at the first failure: later commands may depend on the previous edit.
         stream = getattr(sys.stdin, "buffer", sys.stdin)
         while line := await asyncio.to_thread(stream.readline):
             if line.strip():
-                status = await _invoke(mcp, catalog, _object(line), write=write, session=True)
+                status = await _invoke(mcp, catalog, _object(line))
                 if status:
                     return status
         return 0

@@ -43,7 +43,9 @@ def test_public_cli_policy_matches_registered_catalog(monkeypatch):
         r"^\| `(\w+)` \| (\w+) \| (\w+) \|$", (ROOT / "TOOLS.md").read_text(encoding="utf8"), re.M
     )
     assert len(rows) == 175
-    assert {n: p for n, p, _ in rows} == {t.name: _policy(t) for t in asyncio.run(mcp.list_tools())}
+    assert {n: p for n, p, _ in rows} == {
+        t.name: _policy(t) for t in asyncio.run(mcp.registered_definitions())
+    }
 
 
 @pytest.mark.parametrize("rack", [False, True])

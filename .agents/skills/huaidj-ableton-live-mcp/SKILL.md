@@ -1,15 +1,27 @@
 ---
 name: huaidj-ableton-live-mcp
-description: Inspect or edit Ableton Live Sets with HuaiDJ Full LOM, including MIDI, tracks and device parameters, or inspect saved ALS and ADG files offline. Use for AbletonMCP, Live 工程, 轨道 and Full LOM tasks.
+description: Inspect Ableton Live state and discover read-only tools through the local MCP server or Python CLI.
 ---
 
-# Ableton Live · Full LOM
+See the [generated read index](references/tools.md) for all eligible reads.
 
-Use the configured AbletonMCP tools first. For a terminal use the checkout's `.venv/bin/ableton-live-mcp` on macOS/Linux or `.venv\Scripts\ableton-live-mcp.exe` on Windows. If installed separately use the matching CLI from the agent config. The upstream PyPI executable can have the same name and lack Full LOM. Check that `describe lom_get` has a `backend` parameter.
+Run `ableton-live-mcp catalog` offline and inspect its JSON `result`, or read
+`ableton://catalog/v1` over MCP. Require `profile` equal to `read-only` and
+`writesAllowed` equal to false. Stop if either check fails. Use only listed
+tools with `cliPolicy` equal to `read` and their exact schemas. To export this
+profile with group labels, run `python scripts/export_tool_catalog.py --output catalog.json`
+from the repository. Toolsets may further narrow access. Recheck after reconnecting.
 
-- Run `list` for enabled tools and `describe TOOL` for the current input schema and CLI policy. The [generated index](references/tools.md) covers the complete checkout. A host can restrict discovery with `ABLETON_TOOLSETS`.
-- Check a cloud or offline install with `call lom_describe --args '{"object_type":"Song","member":"tempo"}'`. Saved-file tools require a path available to that host. Keep Live sockets on loopback.
-- On the Live computer read `get_session_info` and inspect the target with `get_session_snapshot` or `get_test_context`. Verify the Set, transport, recording and zero-based target indices before editing. Use `call get_session_info` for the same CLI read.
-- For Max LiveAPI use `lom_get` with `{"backend":"max","object_type":"Song","path":"live_set","member":"tempo"}`. This requires a loaded LOM API Bridge. Resolve identities on the same backend and verify the expected value before a change.
-- Use `call TOOL --stdin` for UTF-8 JSON. Keep observations in one `session` process using one `{"id":1,"tool":"get_session_info","arguments":{}}` per line. Check both the outer response and the tool result.
-- Confirm the requested scope and preserve originals. Preview supported operations with `dry_run=true`. Only apply authorized changes, using `--write` in the CLI and explicitly clearing dry-run where required. Verify with a fresh read. Stop on partial or uncertain writes and inspect before further action. Never replay an uncertain operation through the other backend.
+Check `lom.enabledOperations` before consulting `lom.members[objectType][member]`.
+The latter records documented access only. Only get is enabled for member access.
+Do not attempt writes, previews, subscriptions, batches, transport changes,
+direct bridge requests or LOM function calls. The CLI rejects `--write`.
+If asked for edits, explain that this profile permits inspection only.
+
+Report unsupported reads. An empty result grants no permission. Preserve scalar
+zero, distinguish null and never target object ID 0. Resolve again after a Set,
+selection or backend change. Read only files and Sets authorized by the user.
+
+Live 12.4.17 is a validation target with a pinned 12.4.5 reference. No Live 13
+capabilities are assumed. After a stable release, review member access and
+schemas, rerun offline parity and obtain separate host acceptance.
