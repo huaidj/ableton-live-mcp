@@ -919,3 +919,51 @@ def test_expired_control_surface_weak_reference_is_not_resolved_as_a_live_target
     del surface
     result = request(state, "resolve", path="control_surfaces 0", object_type="ControlSurface")
     assert result["status"] == "unsupported" and "expired" in result["reason"]
+
+
+def test_missing_child_and_zero_scalar_are_distinct(state):
+    clip = state.song.tracks[0].arrangement_clips[0]
+    clip.groove = None
+    clip.start_marker = 0.0
+    args = dict(path="live_set tracks 0 arrangement_clips 0", object_type="Clip")
+    assert request(state, member="groove", **args)["value"] is None
+    assert request(state, member="start_marker", **args)["value"] == 0.0
+    state.song.tracks[0].group_track = None
+    result = request(state, "resolve", path="live_set tracks 0 group_track", object_type="Track")
+    assert result["status"] == "unsupported"
+
+
+def test_selected_track_and_set_change_require_fresh_identity(state):
+    view = type("View", (), {"__module__": "Live.Song"})()
+    state.song.view = view
+    view.selected_track = state.song.tracks[0]
+    path = "live_set view selected_track"
+    previous = identity(state, path, "Track")
+    view.selected_track = state.song.tracks[1]
+    result = request(
+        state,
+        "set",
+        path=path,
+        object_type="Track",
+        member="name",
+        value="Wrong",
+        expected_identity=previous,
+        dry_run=False,
+    )
+    assert "stale_target" in result["error"]
+    assert identity(state, path, "Track") != previous
+    assert view.selected_track.name == "Track"
+    old_set = identity(state)
+    state.runtime.song = Song()
+    result = request(
+        state, "set", member="tempo", value=130, expected_identity=old_set, dry_run=False
+    )
+    assert "stale_target" in result["error"]
+    assert state.runtime.song.tempo_writes == 0
+
+
+def test_unavailable_read_is_unsupported(state):
+    del state.song.is_playing
+    result = request(state, member="is_playing")
+    assert result["status"] == "unsupported"
+    assert result["write_may_have_occurred"] is False

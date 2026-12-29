@@ -291,13 +291,14 @@ class _ToolParser(argparse.ArgumentParser):
 
 
 def run(argv):
-    tool_commands = {"list", "describe", "call", "session"}
+    tool_commands = {"list", "describe", "call", "session", "catalog"}
     parser_type = _ToolParser if argv and argv[0] in tool_commands else argparse.ArgumentParser
     parser = parser_type(
         prog="ableton-live-mcp", description="Run without arguments as an MCP stdio server."
     )
     parser.add_argument("--version", "-V", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("catalog", help="Print the enabled offline interface contract as JSON")
     commands.add_parser("list", help="List enabled MCP tool names as JSON, offline")
     describe = commands.add_parser("describe", help="Print a tool's schema and CLI policy")
     describe.add_argument("tool")
@@ -306,7 +307,11 @@ def run(argv):
         ("session", 'Read JSON lines {"tool":"...", "arguments":{}} until EOF or first failure'),
     ):
         sub = commands.add_parser(name, help=help_text, description=help_text, allow_abbrev=False)
-        sub.add_argument("--write", action="store_true", help="Allow changes to the current Set")
+        sub.add_argument(
+            "--write",
+            action="store_true",
+            help="Reserved for compatibility. Rejected in the read-only profile.",
+        )
         if name == "call":
             sub.add_argument("tool")
             source = sub.add_mutually_exclusive_group()

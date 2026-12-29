@@ -1,8 +1,5 @@
 """FastMCP application instance and server lifecycle."""
 
-import asyncio
-import logging
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -10,47 +7,45 @@ from typing import Any
 import anyio.to_thread
 from mcp.server.fastmcp import FastMCP
 
-from .connection import disconnect_ableton, get_ableton_connection
+from .catalog import READ_TOOLS, allowed
+from .connection import disconnect_ableton
 
-logger = logging.getLogger("AbletonMCPServer")
 
+class ReadOnlyMCP(FastMCP):
+    """Keep full definitions for offline audits. Never expose a writable profile."""
 
-async def _connect_on_startup() -> None:
-    """Best-effort connection warm-up; every tool call lazily connects anyway."""
-    try:
-        await anyio.to_thread.run_sync(get_ableton_connection)
-        logger.info("Successfully connected to Ableton on startup")
-    except Exception as e:
-        logger.warning(f"Could not connect to Ableton on startup: {str(e)}")
-        logger.warning("Make sure the Ableton Remote Script is running")
+    async def registered_definitions(self):
+        """Internal inventory, intentionally absent from MCP tools and resources."""
+        return await super().list_tools()
+
+    async def list_tools(self):
+        return [tool for tool in await self.registered_definitions() if allowed(tool)]
+
+    async def call_tool(self, name, arguments):
+        # Direct calls need not be preceded by tools/list. Check before dispatch.
+        if name not in READ_TOOLS or not any(
+            item.name == name and allowed(item) for item in await self.registered_definitions()
+        ):
+            raise PermissionError("read-only profile: tool denied")
+        return await super().call_tool(name, arguments)
 
 
 @asynccontextmanager
 async def server_lifespan(server: FastMCP) -> AsyncIterator[dict[str, Any]]:
-    """Warm up the Ableton connection on startup and clean up on shutdown."""
-    logger.info("AbletonMCP server starting up")
-    # Fire-and-forget: connect retries take up to ~17 s when Live is closed and
-    # must not delay the MCP handshake.
-    warmup = None
-    if os.environ.get("ABLETON_MCP_WARMUP", "1") != "0":
-        warmup = asyncio.ensure_future(_connect_on_startup())
+    """Connect lazily so discovery and rejected calls never touch the bridge."""
     try:
         yield {}
     finally:
-        if warmup is not None:
-            warmup.cancel()
         from .lom_backend import cleanup
 
         await anyio.to_thread.run_sync(cleanup)
         disconnect_ableton()
-        logger.info("AbletonMCP server shut down")
 
 
-INSTRUCTIONS = """Control Ableton Live locally. Read session/target state before editing and verify
-changes afterwards. Replacing notes, samples or arrangement regions can destroy
-musical content; preserve the original and confirm targets. A timeout is not proof
-an edit failed: inspect state before retrying. Offline .als tools work with Live
-closed. Mix heuristics are not measured audio; decoded sample peak/RMS is not LUFS.
+INSTRUCTIONS = """Read-only profile. Only tools listed for this session are available.
+Never attempt edits, LOM function calls, subscriptions, batches or transport changes. Empty
+results grant no permission. Resolve targets again after a Set or selection change.
+Offline .als tools work with Live closed.
 
 Conventions:
 
@@ -59,22 +54,20 @@ Conventions:
 - Times, lengths, and positions are in BEATS (quarter notes), floats allowed.
 - Volume faders are Live's normalized 0.0-1.0 range where 0.85 = 0 dB unity.
   Device parameters use each parameter's native range - call get_device_parameters
-  first and read min/max/display before setting values.
+  to read min/max/display values.
 - MIDI notes: pitch 0-127 (60 = C3 in Live's naming), velocity 1-127,
   start_time/duration in beats relative to clip start.
-- Typical workflow: create_midi_track -> load_instrument_or_effect (or
-  search_browser + load) -> create_clip -> add_notes_to_clip -> fire_clip /
-  duplicate_to_arrangement. Check get_session_info / get_track_info first.
-- add_notes_to_clip REPLACES the clip's entire note content (use edit_notes for
-  incremental changes). duplicate_to_arrangement OVERWRITES whatever overlaps the
-  destination range. delete_track / delete_arrangement_clip shift later indices.
-- Transport tools report the PRE-command state (start_playback may answer
-  "playing: false"); confirm with get_session_info.
-- Use batch_commands for multi-step edits: one round-trip, one undo step.
-- If every command suddenly times out, a modal dialog is open in Live (e.g. the
-  trial nag) - it freezes the Remote Script until dismissed. Ask the user to
-  press Enter in Live, then retry.
-- Avoid bridge undo/redo. Preserve a copy and verify edits with explicit readback.
 """
 
-mcp = FastMCP("Ableton Live MCP Server", lifespan=server_lifespan, instructions=INSTRUCTIONS)
+
+mcp = ReadOnlyMCP("Ableton Live MCP Server", lifespan=server_lifespan, instructions=INSTRUCTIONS)
+
+
+@mcp.resource("ableton://catalog/v1", mime_type="application/json")
+async def interface_catalog() -> str:
+    """Enabled tools, CLI guard policies and documented LOM permissions."""
+    import json
+
+    from .catalog import contract
+
+    return json.dumps(contract(await mcp.list_tools()), allow_nan=False)

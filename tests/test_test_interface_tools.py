@@ -141,7 +141,7 @@ def test_saved_file_verification_never_claims_live_ram_was_saved(tmp_path):
 def test_new_tool_annotations_and_default_preview_are_explicit():
     from ableton_live_mcp.app import mcp
 
-    tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
+    tools = {t.name: t for t in asyncio.run(mcp.registered_definitions())}
     for name in (
         "get_test_context",
         "get_clip_snapshot",

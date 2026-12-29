@@ -43,7 +43,11 @@ def object_type(name):
 
 
 def tool_definitions():
-    return {tool.name: tool for tool in asyncio.run(mcp.list_tools()) if tool.name in TOOL_NAMES}
+    return {
+        tool.name: tool
+        for tool in asyncio.run(mcp.registered_definitions())
+        if tool.name in TOOL_NAMES
+    }
 
 
 def test_nine_registered_tools_expose_exact_45_type_enum_and_safe_annotations():

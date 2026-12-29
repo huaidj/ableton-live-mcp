@@ -1,6 +1,7 @@
 """Real stdio MCP handshake/tool-call test, without contacting a running Live set."""
 
 import asyncio
+import json
 import os
 import sys
 
@@ -30,25 +31,32 @@ def test_stdio_handshake_and_readonly_capability_call():
                     "analyze_audio_file",
                     "get_test_context",
                     "get_clip_snapshot",
-                    "modify_notes_by_id",
                     "get_parameter_samples",
                 } <= tool_names
                 assert {
                     "lom_describe",
                     "lom_resolve",
                     "lom_get",
-                    "lom_set",
-                    "lom_call",
-                    "lom_observe",
-                    "lom_poll",
-                    "lom_unobserve",
                     "lom_capabilities",
                 } <= tool_names
+                assert tool_names.isdisjoint(
+                    {
+                        "lom_set",
+                        "lom_call",
+                        "modify_notes_by_id",
+                        "lom_observe",
+                        "lom_poll",
+                        "lom_unobserve",
+                    }
+                )
                 catalogue = await session.call_tool("lom_describe", {})
                 assert not catalogue.isError
                 assert '"member_count": 588' in catalogue.content[0].text
                 result = await session.call_tool("describe_capabilities", {})
                 assert not result.isError
-                assert "groups" in result.content[0].text
+                capabilities = json.loads(result.content[0].text)
+                assert set(capabilities["groups"]) == {"analysis", "lom"}
+                assert capabilities["toolCount"] == len(tool_names)
+                assert capabilities["writesAllowed"] is False
 
     asyncio.run(asyncio.wait_for(exercise(), timeout=30))

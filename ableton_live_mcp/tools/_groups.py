@@ -6,6 +6,9 @@ domain covers the basic, advanced, and motif generators). Both the module loader
 so adding a module means editing one place and the two stay in sync.
 """
 
+import inspect
+import sys
+
 # group -> the tool modules that implement it.
 GROUP_MODULES = {
     "lom": ["lom"],
@@ -23,18 +26,16 @@ GROUP_MODULES = {
     "prompts": ["prompts"],
 }
 
-# group -> one-line summary for agent orientation (describe_capabilities).
-GROUP_DESCRIPTIONS = {
-    "lom": "all official LOM objects: bounded catalogue, get/set/call, typed targets, native observations, Python and Max LiveAPI backends",
-    "session": "transport, tempo, tap tempo, groove/swing, scenes, locators, record modes, song scale and tuning, Ableton Link, one-call snapshot",
-    "tracks": "create/delete MIDI/audio/return tracks, delete devices, take lanes, group fold, volume/pan/mute/solo/arm/sends, routing, meters, crossfader",
-    "clips": "create clips, write/edit MIDI notes (probability), quantize with strength, groove, loop, warp, pitch/gain",
-    "devices": "browse/search and load devices onto any track incl Master and Returns, read/set any param, sidechain routing, rack macro variations, Simpler slicing, per-pad drum control, device knowledge base",
-    "browser": "navigate the browser, load, and preview samples and presets",
-    "arrangement": "place/read/delete arrangement clips, write clip automation",
-    "generators": "drum patterns, euclidean rhythms, chord progressions, jazz voicings, voice-leading melodies, walking bass, genre progressions, humanize, motif transforms, minimalist processes, session setup",
-    "audio": "record a section to a WAV without the export dialog",
-    "analysis": "test context, identity-checked native MIDI edits, nested device diagnostics, parameter/envelope sampling, saved-file verification, mix heuristics and toolset map",
-    "offline": "parse, diff, lint, and detect key in saved .als files, and parse .adg/.adv racks, all with Live closed",
-    "recipes": "scaffold a genre starter (lofi, house) in one call",
-}
+
+def tool_groups():
+    """Index module-defined functions without importing disabled toolsets."""
+    result = {}
+    for group, modules in GROUP_MODULES.items():
+        for name in modules:
+            module = sys.modules.get(f"{__package__}.{name}")
+            if module is None:
+                continue
+            for key, value in vars(module).items():
+                if inspect.isfunction(value) and value.__module__ == module.__name__:
+                    result[key] = group
+    return result

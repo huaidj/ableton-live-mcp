@@ -39,7 +39,7 @@ def test_tool_registration():
     from ableton_live_mcp import tools as _tools  # noqa: F401  (registers the tools)
     from ableton_live_mcp.app import mcp
 
-    tools = asyncio.run(mcp.list_tools())
+    tools = asyncio.run(mcp.registered_definitions())
     names = [t.name for t in tools]
     assert len(names) == len(set(names)), "duplicate tool names"
     assert len(names) == 175, f"expected 175 tools, README/manifest say 175, got {len(names)}"
@@ -99,7 +99,7 @@ def test_glama_reviewed_tools_have_documented_input_schemas():
     from ableton_live_mcp import tools as _tools  # noqa: F401
     from ableton_live_mcp.app import mcp
 
-    by_name = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
+    by_name = {tool.name: tool for tool in asyncio.run(mcp.registered_definitions())}
     assert GLAMA_REVIEWED_TOOLS <= by_name.keys()
 
     missing = []

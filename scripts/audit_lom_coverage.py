@@ -57,6 +57,8 @@ SOURCE_PATHS = (
     "max_bridge/node_bridge.js",
     MATRIX_PATH,
     "api/lom_inventory.json",
+    "ableton_live_mcp/catalog.py",
+    "ableton_live_mcp/app.py",
     "scripts/audit_lom_coverage.py",
 )
 
@@ -78,13 +80,13 @@ def registered_tools() -> dict:
         from ableton_live_mcp import tools  # noqa: F401
         from ableton_live_mcp.app import mcp
 
-        definitions = asyncio.run(mcp.list_tools())
+        definitions = asyncio.run(mcp.registered_definitions())
     finally:
         if old_toolsets is not None:
             os.environ["ABLETON_TOOLSETS"] = old_toolsets
     names = sorted(tool.name for tool in definitions)
     if len(names) != 175 or len(set(names)) != 175:
-        raise AuditError("The default FastMCP registry must expose exactly 175 distinct tools")
+        raise AuditError("The internal FastMCP registry must contain exactly 175 distinct tools")
     if {name for name in names if name.startswith("lom_")} != LOM_TOOLS:
         raise AuditError("The nine LOM gateways are not registered exactly once")
     annotations = {}

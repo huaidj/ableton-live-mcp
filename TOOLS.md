@@ -2,6 +2,8 @@
 
 [Validation notes · 验收说明](NATIVE_VALIDATION.md) | [English](README.md) | [中文](README.zh-CN.md)
 
+**Internal definitions / 内部定义** · Only the 54 reviewed reads are eligible in this profile. Use `ableton-live-mcp catalog` for effective access. 当前模式仅允许 54 个已审查的读取工具，表中历史策略不授予权限。
+
 The status column records the scope of each probe. A request can be rejected, previewed, or served offline. A request alone does not establish correctness. Use `ableton-live-mcp describe TOOL` to see the current schema.
 
 最后一列记录调用范围。请求可能被拒绝、只做预览或执行离线分析。发出请求不代表功能已通过。用 `ableton-live-mcp describe 工具名` 查看当前参数。
