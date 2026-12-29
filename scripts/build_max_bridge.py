@@ -45,6 +45,22 @@ def patcher():
             560,
             "comment",
         ),
+        box("ui-route", "route panel", 384, 125, 88),
+        box("ui-state", "prepend state", 480, 166, 98),
+        {
+            "box": {
+                "id": "panel",
+                "maxclass": "jsui",
+                "filename": "bridge_panel.js",
+                "numinlets": 1,
+                "numoutlets": 0,
+                "parameter_enable": 0,
+                "patching_rect": [648, 86, 236, 158],
+                "presentation": 1,
+                "presentation_rect": [0, 0, 236, 158],
+                "annotation": "Max status, local port and client count. MIDI passes through.",
+            }
+        },
         box("close", "closebang", 420, 270, 80),
         box("shutdown", "shutdown", 420, 310, 80, "message"),
     ]
@@ -53,7 +69,10 @@ def patcher():
         ("device-ready", 0, "ready-defer", 0),
         ("ready-defer", 0, "ready-message", 0),
         ("ready-message", 0, "runtime", 0),
-        ("node", 0, "request-defer", 0),
+        ("node", 0, "ui-route", 0),
+        ("ui-route", 0, "ui-state", 0),
+        ("ui-state", 0, "panel", 0),
+        ("ui-route", 1, "request-defer", 0),
         ("request-defer", 0, "runtime", 0),
         ("runtime", 0, "node", 0),
         ("close", 0, "shutdown", 0),
@@ -70,8 +89,10 @@ def patcher():
                 "modernui": 1,
             },
             "classnamespace": "box",
-            "rect": [80, 80, 700, 390],
-            "openinpresentation": 0,
+            "rect": [80, 80, 905, 390],
+            "openinpresentation": 1,
+            "devicewidth": 236.0,
+            "bgcolor": [0.102, 0.114, 0.125, 1.0],
             "default_fontsize": 12.0,
             "default_fontface": 0,
             "default_fontname": "Arial",
@@ -83,6 +104,7 @@ def patcher():
             ],
             "dependency_cache": [
                 {"name": "max_lom_runtime.js", "type": "TEXT", "implicit": 1},
+                {"name": "bridge_panel.js", "type": "TEXT", "implicit": 1},
                 {"name": "node_bridge.js", "type": "TEXT", "implicit": 1},
                 {"name": "lom_schema.json", "type": "JSON", "implicit": 1},
             ],
@@ -124,7 +146,7 @@ def build(destination=DEST, schema=None):
         raise ValueError("Incomplete shared official API schema")
     shutil.copyfile(schema, destination / "lom_schema.json")
     if destination.resolve() != DEST.resolve():
-        for filename in ("max_lom_runtime.js", "node_bridge.js", "README.md"):
+        for filename in ("max_lom_runtime.js", "node_bridge.js", "bridge_panel.js", "README.md"):
             shutil.copyfile(DEST / filename, destination / filename)
     payload = patcher()
     (destination / "LOM_API_Bridge.maxpat").write_text(

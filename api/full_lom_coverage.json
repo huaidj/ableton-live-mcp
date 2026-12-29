@@ -45,8 +45,8 @@
     "ableton_live_mcp/tools/lom.py": "1cbfef08be7d735edf81d6c0463ba6a52c57eb67638d831262626c3506185304",
     "ableton_live_mcp/tools/_groups.py": "24f7f0e6db42c430c1235d2b14c6244a150225b86c3771efb49bcd87f745e701",
     "max_bridge/max_lom_runtime.js": "9f59c91cb25c3cd26df2a7c28b64d143e2acd85f843751c0e073ec37a3bcd7dd",
-    "max_bridge/node_bridge.js": "91b5564923ae2cdcf2a2545fae6f42eb2e85613596ebebb402919a032845fc7e",
-    "max_bridge/tests/runtime.test.js": "18f5bc4f6922f71892096c3522d5aced3f4de260bd4a037d8739e43384ced511",
+    "max_bridge/node_bridge.js": "dc4f97531e973e6370b2f5b94ff40c067840ba8feffd7013081efb3a807f88b2",
+    "max_bridge/tests/runtime.test.js": "6f8fd5fb3c847d905b0d4c29baa451a9120ff91e1306a3a083039fab765a8a6c",
     "api/lom_inventory.json": "50e43b11c80adfbeb8a47087842584941217d36d07fad4aeacf451ac1ae95e8f",
     "scripts/audit_lom_coverage.py": "31efe7a1950007b78464a7385383282948bdf5ee48e003bdc0ae8e47ccd9e716"
   },

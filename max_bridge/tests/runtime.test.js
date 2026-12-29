@@ -767,3 +767,39 @@ test("Live 13 rechecks clip type after a valid preview", () => {
     assert.equal(request("Clip", "call", "remove_notes_by_id", {arguments: [[7]], dry_run: false}, f).code, "unsupported");
     assert.equal(f.registry.calls.length, 0);
 });
+
+test("presentation distinguishes listening, connected, unavailable and stale runtime", () => {
+    const labels = [];
+    let expiry;
+    const context = {Task: function (fn) { expiry = fn; this.schedule = ms => assert.equal(ms, 8000); this.cancel = () => {}; },
+        mgraphics: new Proxy({show_text: value => labels.push(value)}, {get: (obj, key) => obj[key] || (() => {})})};
+    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../bridge_panel.js"), "utf8"), context);
+    function drawn(pattern) {
+        labels.length = 0;
+        context.paint();
+        assert.match(labels.join(" "), pattern);
+    }
+    drawn(/Starting/);
+    context.state("ready", 9878, 0); drawn(/Listening.*9878.*CLIENTS 0/);
+    context.state("ready", 9878, 1); drawn(/Connected.*9878.*CLIENTS 1/);
+    expiry(); drawn(/Offline/);
+    context.state("busy", 0, 0); drawn(/Port in use/);
+    context.state("error", 0, 0); drawn(/Check setup/);
+    context.freebang();
+});
+
+test("presentation client count follows real socket open and close", async () => {
+    const counts = [];
+    const server = createServer({onClients: count => counts.push(count), sendToMax: () => {}});
+    const {port} = await server.listen(0);
+    const socket = net.connect(port, "127.0.0.1");
+    try {
+        await new Promise((resolve, reject) => { socket.once("connect", resolve); socket.once("error", reject); });
+        socket.end();
+        await new Promise(resolve => socket.once("close", resolve));
+    } finally {
+        socket.destroy();
+        await server.close();
+    }
+    assert.deepEqual(counts, [1, 0]);
+});

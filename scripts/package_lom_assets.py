@@ -10,6 +10,7 @@ NAMES = (
     "lom_schema.json",
     "max_lom_runtime.js",
     "node_bridge.js",
+    "bridge_panel.js",
     "README.md",
 )
 
@@ -25,7 +26,7 @@ def package():
     for name in NAMES:
         shutil.copyfile(source / name, target / name)
         assert (target / name).read_bytes() == (source / name).read_bytes()
-    print("Packaged the six matching Max companion resources")
+    print("Packaged the seven matching Max companion resources")
 
 
 if __name__ == "__main__":
