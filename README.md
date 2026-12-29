@@ -1,21 +1,34 @@
 <!-- mcp-name: io.github.wstierhout/ableton-live-mcp -->
 
-# Ableton Live MCP + CLI · HuaiDJ
+# Ableton Live · MCP, CLI & Skill
 
-[English guide](https://github.com/huaidj/ableton-live-mcp/blob/70019fa/README.md) · [简体中文](https://github.com/huaidj/ableton-live-mcp/blob/70019fa/README.zh-CN.md) · [Download / 下载 · 70019fa](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-70019fa)
+[English guide](https://github.com/huaidj/ableton-live-mcp/blob/bdfff90/README.md) · [简体中文](https://github.com/huaidj/ableton-live-mcp/blob/bdfff90/README.zh-CN.md) · [Download / 下载](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-agent.1) · [Agent Skill](https://github.com/huaidj/ableton-live-mcp/blob/bdfff90/.agents/skills/huaidj-ableton-live-mcp/SKILL.md)
 
-Inspect a Live Set and automate edits locally. The **70019fa public preview** (independent development branch, not a stable release) exposes 175 MCP tools and 172 CLI actions. Start with `get_session_info` in a test copy. Tested only on Windows with Live 12.4.16 Suite; see the [release notes](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-70019fa) for the verified and unverified scope.
+Inspect a Live Set, check MIDI and device state, or query a saved project from your terminal. The **HuaiDJ Full LOM preview** shares 175 tools across MCP, a JSON CLI and a Skill. The CLI allows 172 actions and protects save and undo history.
 
-在本机读取和编辑 Live 工程。**70019fa 公开预览版**（独立开发分支，非稳定版）提供 175 个 MCP 工具，CLI 可执行其中 172 项。先用测试副本运行 `get_session_info`。仅在 Windows 的 Live 12.4.16 Suite 上实测；已验证与未验证范围见[发布说明](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-70019fa)。
+读取 Live 工程、检查 MIDI 和设备状态，或用终端查询已保存的工程。**HuaiDJ Full LOM 预览版**的 MCP、CLI 和 Skill 共用 175 个工具的清单。CLI 支持其中 172 个，保留保存与撤销保护。
 
-```mermaid
-flowchart LR
-    A["Agent / 助手"] --> B["Local MCP / 本机服务"]
-    B --> C["Remote Script / 控制面"]
-    B -.-> D["Max for Live / 可选"]
-    C --> E["Live Set / 工程"]
-    D --> E
+## Quick start · 离线试用
+
+Use the pinned HuaiDJ build with Git and [uv](https://docs.astral.sh/uv/). This example queries the definition of tempo with Live closed. 使用 Git 和 uv 获取固定版本。无需打开 Live，即可查询速度参数定义。
+
+```sh
+git clone --branch v1.8.1-fullapi.2-agent.1 --depth 1 https://github.com/huaidj/ableton-live-mcp.git
+cd ableton-live-mcp
+uv sync --frozen --no-editable
+uv run --no-sync ableton-live-mcp call lom_describe --args '{"object_type":"Song","member":"tempo"}'
+uv run --no-sync python scripts/agent.py
 ```
+
+The final command prints your local MCP configuration. Use a disposable Set for the first live test. 最后一条命令输出本机 MCP 配置。首次实机测试请使用工程副本。
+
+| Goal · 需要什么 | Guide · 从这里开始 |
+| --- | --- |
+| Live and Max for Live · 控制工程与设备 | [Full LOM](https://github.com/huaidj/ableton-live-mcp/tree/bdfff90) |
+| Local Splice search · 搜索本地 Splice 样本 | [Live Agent Bridge](https://github.com/huaidj/live-agent-bridge) |
+| CLI permissions · 按权限查看工具 | [Tool index](https://github.com/huaidj/ableton-live-mcp/blob/bdfff90/.agents/skills/huaidj-ableton-live-mcp/references/tools.md) |
+
+Native Live requires Windows or macOS. Linux supports the agent and offline tools. Live 实机需要 Windows 或 macOS。Linux 可使用 Agent 和离线工具。
 
 [Official Extensions SDK / 官方扩展 SDK](https://ableton.github.io/extensions-sdk/) is separate and not bundled. 官方 SDK 需单独获取。
 
