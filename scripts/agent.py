@@ -4,13 +4,43 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import shutil
+import subprocess
 import sysconfig
+from importlib.metadata import version
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "ableton-live-mcp"
 SKILL = ROOT / ".agents" / "skills" / ("huaidj-" + NAME)
+
+
+def check_install(parser):
+    """Reject a stale wheel even when its list of tool names happens to be identical."""
+
+    # Python 3.10 has no tomllib. This project uses a static PEP 621 version.
+    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    match = re.search(r'^version = "([^"]+)"$', project, re.MULTILINE)
+    if not match:
+        parser.error("Cannot determine this checkout's version")
+    expected = match[1]
+    exe = Path(sysconfig.get_path("scripts")) / (NAME + (".exe" if os.name == "nt" else ""))
+    try:
+        from ableton_live_mcp import __version__
+
+        installed = version("mcp-server-ableton-live")
+        if installed != expected or __version__ != expected:
+            parser.error(
+                f"Version mismatch. Expected {expected}, got distribution {installed}, "
+                f"module {__version__}. Reinstall this checkout."
+            )
+        reported = subprocess.check_output([str(exe), "--version"], text=True, timeout=15).strip()
+    except (ImportError, OSError, subprocess.SubprocessError) as exc:
+        parser.error(f"Cannot verify the installed CLI. Install this checkout first. {exc}")
+    if reported != expected:
+        parser.error(f"Version mismatch. Expected {expected}, got CLI {reported}.")
+    return exe
 
 
 async def render():
@@ -40,6 +70,7 @@ def main():
     options.add_argument("--check", action="store_true", help="Fail if the index differs")
     options.add_argument("--skills-dir", type=Path, help="Copy Skill into a host skills directory")
     args = parser.parse_args()
+    exe = check_install(parser)
     index = SKILL / "references" / "tools.md"
     text = asyncio.run(render())
     if args.sync:
@@ -50,9 +81,6 @@ def main():
         parser.error("Skill index is stale. Reinstall the checkout and run scripts/agent.py --sync")
     if args.check:
         return
-    exe = Path(sysconfig.get_path("scripts")) / (NAME + (".exe" if os.name == "nt" else ""))
-    if not exe.is_file():
-        parser.error("Run with the Python interpreter that installed this checkout")
     if args.skills_dir:
         dest = args.skills_dir.expanduser() / SKILL.name
         if dest.is_symlink() or dest.exists():

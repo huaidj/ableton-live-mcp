@@ -41,7 +41,9 @@ jobs:
         shell: bash
         run: |
           python -c "import platform; print(platform.platform(), platform.machine()); assert platform.machine().lower() in {'x64':['x86_64','amd64'], 'arm64':['arm64','aarch64']}['${{ matrix.arch }}']"
-          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m pip install build
+          python -m build
+          python -c "import glob,tarfile; names=tarfile.open(glob.glob('dist/*.tar.gz')[0]).getnames(); assert all(any(n.endswith('/'+suffix) for n in names) for suffix in ['scripts/agent.py','.agents/skills/huaidj-ableton-live-mcp/SKILL.md','.agents/skills/huaidj-ableton-live-mcp/references/tools.md'])"
           python -c "import glob, subprocess, sys; subprocess.check_call([sys.executable, '-m', 'pip', 'install', glob.glob('dist/*.whl')[0] + '[dev]'])"
       - name: Check installed Skill, CLI, stdio MCP and device staging
         run: |

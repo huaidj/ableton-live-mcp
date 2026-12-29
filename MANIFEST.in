@@ -17,3 +17,6 @@ recursive-include api *.json
 include README.zh-CN.md RELATED_PROJECTS.md TOOLS.md
 include api/native_evidence.csv
 recursive-include integration/agentbridge *.py *.md
+include scripts/agent.py
+include .agents/skills/huaidj-ableton-live-mcp/SKILL.md
+include .agents/skills/huaidj-ableton-live-mcp/references/tools.md
