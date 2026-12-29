@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
@@ -53,6 +54,11 @@ def test_packaged_interfaces(tmp_path):
     index = (folder / "references/tools.md").read_text(encoding="utf-8")
     names = re.findall(r"^- `(\w+)`$", index, re.MULTILINE)
     listed = json.loads(run(cli, "list"))
+    expected = re.search(
+        r'^version = "([^"]+)"$', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M
+    )[1]
+    assert listed["version"] == run(cli, "--version").decode().strip() == expected
+    assert version("mcp-server-ableton-live") == expected
     tools, result = asyncio.run(probe(config, env, tmp_path))
     assert sorted(names) == listed["result"] == sorted(tools)
     assert len(names) == listed["count"] == 175
@@ -67,3 +73,19 @@ def test_packaged_interfaces(tmp_path):
     folder = tmp_path / "Presets/MIDI Effects/LOM API Bridge"
     for name in ("LOM_API_Bridge.amxd", "node_bridge.js", "lom_schema.json", "max_lom_runtime.js"):
         assert (folder / name).stat().st_size > 0
+
+
+def test_stale_package_is_rejected_before_skill_copy(tmp_path):
+    shadow = tmp_path / "ableton_live_mcp"
+    shadow.mkdir()
+    (shadow / "__init__.py").write_text('__version__ = "1.8.1+fullapi.2"', encoding="utf-8")
+    dest = tmp_path / "skills"
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/agent.py"), "--skills-dir", str(dest)],
+        cwd=tmp_path,
+        env={**get_default_environment(), "PYTHONPATH": str(tmp_path)},
+        capture_output=True,
+        timeout=30,
+    )
+    assert result.returncode == 2 and not result.stdout and not dest.exists()
+    assert b"Version mismatch" in result.stderr
