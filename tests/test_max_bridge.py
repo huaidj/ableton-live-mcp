@@ -40,7 +40,15 @@ def test_original_amxd_container_and_low_priority_ready_graph(tmp_path):
     assert boxes["node"]["text"].endswith("@autostart 1 @defer 1 @restart 0")
     assert (("device-ready", 0), ("ready-defer", 0)) in links
     assert (("ready-defer", 0), ("ready-message", 0)) in links
-    assert (("node", 0), ("request-defer", 0)) in links
+    assert patch["openinpresentation"] == 1
+    assert patch["devicewidth"] == 236
+    assert [name for name, b in boxes.items() if b.get("presentation")] == ["panel"]
+    assert boxes["panel"]["presentation_rect"] == [0, 0, 236, 158]
+    assert (tmp_path / boxes["panel"]["filename"]).is_file()
+    assert (("node", 0), ("ui-route", 0)) in links
+    assert (("ui-route", 0), ("ui-state", 0)) in links
+    assert (("ui-state", 0), ("panel", 0)) in links
+    assert (("ui-route", 1), ("request-defer", 0)) in links
     assert (("request-defer", 0), ("runtime", 0)) in links
     assert (("midi-in", 0), ("midi-out", 0)) in links
     assert (tmp_path / "lom_schema.json").read_bytes() == (

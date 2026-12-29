@@ -2,6 +2,12 @@
 
 [English](README.md) · **简体中文** · [下载 Agent 版](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-agent.1) · [工具清单](TOOLS.md) · [实机记录](NATIVE_VALIDATION.md)
 
+> **当前分支是 Live 13 预览版** · 下方下载链接指向稳定版。要测试本分支，在源码目录运行 `uv venv --python 3.12` 和 `uv pip install .`，在独立测试库中配套使用同一版本的远程脚本与 Max 文件。Live 13 实机验证待完成。
+>
+> 编辑前检查 `clip_kind` 和 `notes_supported`。[Live 13 更新说明](https://www.ableton.com/en/release-notes/live-13-beta/)列出了 `midi_clip_type`。编号暂参考[社区实现](https://github.com/ahujasid/ableton-mcp/blob/main/MCP_Server/server.py)，0 为钢琴卷帘，1 为步进音序。步进片段和未知类型会阻止音符操作。旧版 Live 缺少此属性时沿用原有 MIDI 接口。
+>
+> 新版 Max 面板显示本机端口和连接数。请保留同一版本的七个文件。面板仍待 Live 实机验收。
+
 用一句话查看当前 Live 工程的速度、轨道和设备，或在终端批量检查已保存的工程。接入后可以编辑 MIDI、自动化和设备参数。首次写入请用工程副本。
 
 | 入口 | 适合的任务 | 从这里开始 |
@@ -47,7 +53,7 @@ uv run --no-sync ableton-live-mcp call get_session_info
 
 ### 需要 Max 后端时
 
-运行 `uv run --no-sync ableton-live-mcp install-max`。保持生成的六个文件在同一目录，从用户库的 `Presets/MIDI Effects/LOM API Bridge` 把一个 `LOM_API_Bridge.amxd` 放到目标工程的 MIDI 轨上。需要 Max for Live。若已安装别的版本，用 `--destination` 指向独立目录，再加载那个目录里的设备。同一时间只能有一个实例监听 9878。[设备与通信说明](max_bridge/README.md)
+运行 `uv run --no-sync ableton-live-mcp install-max`。保持生成的七个文件在同一目录，从用户库的 `Presets/MIDI Effects/LOM API Bridge` 把一个 `LOM_API_Bridge.amxd` 放到目标工程的 MIDI 轨上。需要 Max for Live。若已安装别的版本，用 `--destination` 指向独立目录，再加载那个目录里的设备。同一时间只能有一个实例监听 9878。[设备与通信说明](max_bridge/README.md)
 
 ## 接入 Agent
 

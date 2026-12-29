@@ -63,6 +63,7 @@ def _max_bridge_payload():
         "lom_schema.json",
         "max_lom_runtime.js",
         "node_bridge.js",
+        "bridge_panel.js",
         "README.md",
     )
     return {name: package.joinpath(name).read_bytes() for name in names}
@@ -324,7 +325,7 @@ def run(argv):
         if name == "doctor":
             sub.add_argument("--json", dest="json_output", action="store_true")
         if name == "install-max":
-            sub.add_argument("--destination", help="Output directory for the six companion files")
+            sub.add_argument("--destination", help="Output directory for the seven companion files")
     if argv == ["version"]:
         argv = ["--version"]
     if argv == ["help"]:

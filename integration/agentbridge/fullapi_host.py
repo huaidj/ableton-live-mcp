@@ -20,7 +20,7 @@ def attach(core):
             sys.modules.pop(key, None)
             raise
     mod = sys.modules[key]
-    if mod.BRIDGE_VERSION != "1.8.1+fullapi.2":
+    if mod.BRIDGE_VERSION != "1.8.1+fullapi.2.live13.1":
         raise RuntimeError("Unexpected Full LOM revision")
     host = Hosted(core, mod.AbletonMCP)
     host.start()
@@ -74,7 +74,7 @@ class Hosted:
             self.running = False
             listener.close()
             raise
-        self._core.log("Full LOM co-host 1.8.1+fullapi.2 ready on 127.0.0.1:9877")
+        self._core.log("Full LOM co-host 1.8.1+fullapi.2.live13.1 ready on 127.0.0.1:9877")
 
     def close(self):
         self.running = False

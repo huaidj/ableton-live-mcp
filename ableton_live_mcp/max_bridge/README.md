@@ -8,7 +8,7 @@ Set. This is representative native evidence, not acceptance of every operation
 or audio/listening behavior. See [validation status](../NATIVE_VALIDATION.md).
 
 Build with `python scripts/build_max_bridge.py` after the shared schema has been
-generated. Keep `LOM_API_Bridge.amxd`, `max_lom_runtime.js`, `node_bridge.js` and
+generated. Keep `LOM_API_Bridge.amxd`, `bridge_panel.js`, `max_lom_runtime.js`, `node_bridge.js` and
 `lom_schema.json` together. Load exactly one device instance in a dedicated test
 Set. It requires Max for Live; the Max host provides Node's `max-api` module.
 No npm install, cloud service, credentials or arbitrary-code endpoint is used.
