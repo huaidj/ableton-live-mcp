@@ -919,3 +919,26 @@ def test_expired_control_surface_weak_reference_is_not_resolved_as_a_live_target
     del surface
     result = request(state, "resolve", path="control_surfaces 0", object_type="ControlSurface")
     assert result["status"] == "unsupported" and "expired" in result["reason"]
+
+
+def test_live13_generic_notes_path_rejects_step_before_native_method(state):
+    path = "live_set tracks 0 arrangement_clips 0"
+    clip = state.song.tracks[0].arrangement_clips[0]
+    clip.remove_notes_by_id = lambda *_: pytest.fail("unexpected MIDI mutation")
+
+    def reject(target):
+        assert target is clip
+        raise ValueError("step_sequencer")
+
+    state.surface._test_require_piano = reject
+    result = request(
+        state,
+        "call",
+        path=path,
+        object_type="Clip",
+        member="remove_notes_by_id",
+        arguments=[[1]],
+        expected_identity=identity(state, path, "Clip"),
+        dry_run=False,
+    )
+    assert result["status"] == "unsupported" and "Piano roll" in result["reason"]

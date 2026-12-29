@@ -2,6 +2,10 @@
 
 [English](README.md) · **简体中文** · [下载 Agent 版](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-agent.1) · [工具清单](TOOLS.md) · [实机记录](NATIVE_VALIDATION.md)
 
+> **当前分支是 Live 13 预览版** · 下方下载链接指向稳定版。要测试本分支，在源码目录运行 `uv venv --python 3.12` 和 `uv pip install .`，在独立测试库中配套使用同一版本的远程脚本与 Max 文件。Live 13 实机验证待完成。
+>
+> 编辑前检查 `clip_kind` 和 `notes_supported`。[Live 13 更新说明](https://www.ableton.com/en/release-notes/live-13-beta/)列出了 `midi_clip_type`。编号暂参考[社区实现](https://github.com/ahujasid/ableton-mcp/blob/main/MCP_Server/server.py)，0 为钢琴卷帘，1 为步进音序。步进片段和未知类型会阻止音符操作。旧版 Live 缺少此属性时沿用原有 MIDI 接口。
+
 用一句话查看当前 Live 工程的速度、轨道和设备，或在终端批量检查已保存的工程。接入后可以编辑 MIDI、自动化和设备参数。首次写入请用工程副本。
 
 | 入口 | 适合的任务 | 从这里开始 |

@@ -477,6 +477,18 @@ class LomRuntime:
             raise Unsupported(
                 "use_max_backend: this documented dictionary API needs a typed native adapter"
             )
+        name = member["name"]
+        if target["object_type"] == "Clip" and (
+            "note" in name
+            or (
+                name in ("quantize", "quantize_pitch", "duplicate_region")
+                and not getattr(obj, "is_audio_clip", False)
+            )
+        ):
+            try:
+                self.control_surface._test_require_piano(obj)
+            except (AttributeError, ValueError) as error:
+                raise Unsupported("Piano roll required for clip note operations") from error
         arguments = self.catalog.validate_arguments(member, arguments)
         native_args = [self._native_argument(value) for value in arguments]
         function = getattr(obj, member["name"], None)

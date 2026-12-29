@@ -28,7 +28,7 @@ from _Framework.ControlSurface import ControlSurface
 DEFAULT_PORT = int(os.environ.get("ABLETON_MCP_PORT", "9877"))
 HOST = os.environ.get("ABLETON_MCP_HOST", "127.0.0.1")
 MAX_REQUEST_BYTES = 10 * 1024 * 1024  # backstop against a poisoned request buffer
-BRIDGE_VERSION = "1.8.1+fullapi.2"
+BRIDGE_VERSION = "1.8.1+fullapi.2.live13.1"
 
 
 def _display_number(text):
@@ -609,7 +609,7 @@ class AbletonMCP(ControlSurface):
                 "scale_name":        self._safe_song_property("scale_name",        str,   ""),
                 "record_mode":       self._safe_song_property("record_mode",       bool,  False),
                 "clip_trigger_quantization": self._safe_song_property("clip_trigger_quantization", int, 4),
-                "live_version": self._live_version(),
+                "live_version": self._live_version(), "target_live_major": 13,
                 "bridge_version": BRIDGE_VERSION,
             }
             return result
@@ -637,6 +637,7 @@ class AbletonMCP(ControlSurface):
                         "is_playing": clip.is_playing,
                         "is_recording": clip.is_recording
                     }
+                    clip_info.update(self._test_midi_profile(clip))
 
                 clip_slots.append({
                     "index": slot_index,
@@ -977,7 +978,7 @@ class AbletonMCP(ControlSurface):
             track = self._song.tracks[track_index]
             clips = []
 
-            # track.arrangement_clips is available in Live 11 / 12
+            # Annotate arrangement and session clips consistently.
             for clip in track.arrangement_clips:
                 clips.append({
                     "name": clip.name,
@@ -985,6 +986,7 @@ class AbletonMCP(ControlSurface):
                     "end_time": clip.end_time,
                     "length": clip.length,
                     "color": clip.color,
+                    **self._test_midi_profile(clip),
                     "is_midi_clip": clip.is_midi_clip,
                     "is_audio_clip": clip.is_audio_clip,
                     "is_playing": clip.is_playing,
@@ -1382,9 +1384,39 @@ class AbletonMCP(ControlSurface):
             return track, clips[clip_index]
         raise ValueError("view must be 'session' or 'arrangement'")
 
+    def _test_midi_profile(self, clip):
+        """Live 13 preview. Never infer a piano roll from an unreadable type."""
+        missing = object()
+        try:
+            raw = getattr(clip, "midi_clip_type", missing)
+            audio = bool(clip.is_audio_clip)
+            midi = bool(clip.is_midi_clip)
+        except Exception:
+            raw, audio, midi = None, False, False
+        kind = "unknown"
+        value = raw if type(raw) is int else None
+        if audio:
+            kind = "audio"
+        elif value == 1:
+            kind = "step_sequencer"
+        elif midi and value == 0:
+            kind = "piano_roll"
+        elif midi and raw is missing:
+            try:
+                if 0 < int(self._live_version().split(".")[0]) < 13:
+                    kind = "legacy"
+            except (AttributeError, ValueError, TypeError):
+                pass
+        return {"midi_clip_type": value, "clip_kind": kind,
+                "notes_supported": kind in ("legacy", "piano_roll")}
+
+    def _test_require_piano(self, clip):
+        profile = self._test_midi_profile(clip)
+        if not profile["notes_supported"]:
+            raise ValueError("unsupported: piano roll required, clip kind is " + profile["clip_kind"])
+
     def _test_note_vector(self, clip):
-        if not clip.is_midi_clip:
-            raise ValueError("unsupported: audio clips do not have MIDI notes")
+        self._test_require_piano(clip)
         getter = getattr(clip, "get_all_notes_extended", None)
         if not callable(getter):
             raise ValueError("unsupported: complete native MIDI note vectors require get_all_notes_extended")
@@ -1412,8 +1444,9 @@ class AbletonMCP(ControlSurface):
             timeline, missing = self._test_fields(clip, ("start_time", "end_time"))
             metadata.update(timeline)
             unavailable.update(missing)
+        metadata.update(self._test_midi_profile(clip))
         notes, missing_notes = [], {}
-        if clip.is_midi_clip:
+        if metadata["notes_supported"]:
             notes, missing_notes = self._test_note_dicts(self._test_note_vector(clip))
         identity = self._test_identity(clip)
         basis = {"runtime_scope": self._test_scope, "clip_identity": identity,
@@ -1422,7 +1455,8 @@ class AbletonMCP(ControlSurface):
         return {"clip_identity": identity, "track_identity": basis["track_identity"],
                 "identity_kind": "bridge_scoped_live_object", "runtime_scope": self._test_scope,
                 "view": view, "metadata": metadata, "unavailable": unavailable,
-                "note_fields_unavailable": missing_notes, "note_count": len(notes),
+                "note_fields_unavailable": missing_notes,
+                "note_count": len(notes) if metadata["notes_supported"] else None,
                 "fingerprint": self._test_digest(basis)}, notes
 
     def _get_clip_snapshot(self, track_index, clip_index, view="session", include_notes=True,
@@ -1445,8 +1479,10 @@ class AbletonMCP(ControlSurface):
         runtime, missing = self._test_fields(clip, ("is_playing", "is_recording", "is_overdubbing"))
         result["runtime"] = runtime
         result["runtime_unavailable"] = missing
-        if not clip.is_midi_clip:
-            result["notes_status"] = "unsupported_for_audio_clip"
+        if not result["metadata"]["notes_supported"]:
+            kind = result["metadata"]["clip_kind"]
+            result.update({"notes_status": "unsupported_for_" + kind + "_clip",
+                           "notes_included": False, "notes": None})
         return result
 
     def _get_test_context(self):
@@ -1487,7 +1523,7 @@ class AbletonMCP(ControlSurface):
                 "identity_kind": "bridge_scoped_live_object", "project": project,
                 "project_unavailable": unavailable, "transport": transport,
                 "transport_unavailable": missing, "selected": selected,
-                "live_version": self._live_version(), "bridge_version": BRIDGE_VERSION,
+                "live_version": self._live_version(), "target_live_major": 13, "bridge_version": BRIDGE_VERSION,
                 "fingerprint": self._test_digest(basis),
                 "save_capabilities": {"save_as": "requires_gui",
                                       "reason": "No supported Save As operation is provided by this bridge; a disk copy cannot preserve unsaved RAM changes."}}
@@ -1502,7 +1538,8 @@ class AbletonMCP(ControlSurface):
         before, notes = self._test_clip_data(track, clip, view)
         if not isinstance(expected_fingerprint, str) or expected_fingerprint != before["fingerprint"]:
             raise ValueError("stale_target: clip fingerprint changed; read a new snapshot before editing")
-        if not clip.is_midi_clip or not callable(getattr(clip, "apply_note_modifications", None)):
+        self._test_require_piano(clip)
+        if not callable(getattr(clip, "apply_note_modifications", None)):
             raise ValueError("unsupported: native apply_note_modifications is required; no note replacement fallback")
         if any(getattr(clip, name, False) for name in ("is_recording", "is_overdubbing")):
             raise ValueError("Clip is recording or overdubbing; no notes were changed")
@@ -1902,6 +1939,8 @@ class AbletonMCP(ControlSurface):
 
     def _quantize_clip(self, track_index, clip_index, grid, amount):
         clip = self._get_clip(track_index, clip_index)
+        if not clip.is_audio_clip:
+            self._test_require_piano(clip)
         import Live
         amt = max(0.0, min(1.0, float(amount)))
         base = self._Q_BASE.get(grid)
@@ -2134,6 +2173,7 @@ class AbletonMCP(ControlSurface):
         clip = self._get_clip(track_index, clip_index)
         if not clip.is_midi_clip:
             raise Exception("Not a MIDI clip")
+        self._test_require_piano(clip)
         if hasattr(clip, "remove_notes_extended") and hasattr(clip, "add_new_notes"):
             # Targeted O(adds+removes) edit - no full rewrite.
             removed = 0
@@ -2385,11 +2425,10 @@ class AbletonMCP(ControlSurface):
     def _replace_all_notes(self, clip, note_dicts):
         """Truly REPLACE a clip's notes. Legacy set_notes only ADDS (per LOM docs),
         so clear first via remove_notes_extended when available."""
+        self._test_require_piano(clip)
         if hasattr(clip, "remove_notes_extended") and hasattr(clip, "add_new_notes"):
+            specs = [self._make_note_spec(n) for n in note_dicts]
             clip.remove_notes_extended(0, 128, -(2 ** 14), 2 ** 15)
-            specs = []
-            for n in note_dicts:
-                specs.append(self._make_note_spec(n))
             clip.add_new_notes(tuple(specs))
         else:
             clip.set_notes(tuple(
@@ -2399,6 +2438,7 @@ class AbletonMCP(ControlSurface):
 
     def _read_all_notes(self, clip):
         """Read notes via the extended API (incl. probability/deviation) when available."""
+        self._test_require_piano(clip)
         if hasattr(clip, "get_all_notes_extended"):
             out = []
             for n in clip.get_all_notes_extended():
@@ -2745,6 +2785,7 @@ class AbletonMCP(ControlSurface):
                 "color_index": getattr(clip, "color_index", None),
                 "signature_numerator": getattr(clip, "signature_numerator", None),
                 "signature_denominator": getattr(clip, "signature_denominator", None)}
+        info.update(self._test_midi_profile(clip))
         if clip.is_audio_clip:
             info.update({"file_path": getattr(clip, "file_path", None),
                          "gain_display": getattr(clip, "gain_display_string", None),
@@ -2762,6 +2803,8 @@ class AbletonMCP(ControlSurface):
             clip.crop()
             return {"length": clip.length}
         if op == "duplicate_region":
+            if not clip.is_audio_clip:
+                self._test_require_piano(clip)
             p = params or {}
             clip.duplicate_region(float(p["region_start"]), float(p["region_length"]),
                                   float(p["destination_time"]), int(p.get("pitch", -1)),

@@ -99,6 +99,9 @@ function fixture() {
     for (const object of Object.values(registry.byId)) {
         for (const [name, spec] of Object.entries(object.members)) if (spec.kind !== "functions") object.values[name] = sample(spec, registry);
     }
+    registry.hostMajor = 12;
+    registry.byType.Clip.values.is_audio_clip = 0;
+    registry.byType.Clip.values.is_midi_clip = 1;
     registry.byType.DeviceParameter.values.min = 0;
     registry.byType.DeviceParameter.values.max = 1;
     for (const object of Object.values(registry.byId)) {
@@ -141,6 +144,7 @@ function fixture() {
                 if (object.ignoreSet !== name) object.values[name] = object.float32Field === name ? Math.fround(value) : object.clampField === name ? 0.7 : value;
                 if (object.failSet === name) throw new Error("setter failed after changing"); },
             call(name, ...args) {
+                if (targetPath === "live_app" && name === "get_major_version") return [registry.hostMajor];
                 for (const [index, descriptor] of (object.members[name].arguments || []).entries()) {
                     if (descriptor.value_type === "reference" && index < args.length) {
                         assert.equal(typeof args[index], "string", "Max Live object arguments are tagged atoms, not bare integers");
@@ -707,7 +711,7 @@ test("strict native binding rejects array, tagged-string and bare-ID reference s
     const f = fixture(); const clip = f.registry.byType.Clip;
     const resolved = request("Clip", "resolve", undefined, {}, f);
     assert.equal(resolved.status, "ok");
-    const api = f.registry.observers.at(-1);
+    const api = f.registry.observers.find(instance => instance.id === clip.id);
     for (const value of [["id", 0], "id 0", 0]) {
         assert.throws(() => api.set("groove", value), /three arguments/);
     }
@@ -730,4 +734,36 @@ test("an ignored reference write reports no observable change for fresh dictiona
     assert.equal(result.verification_kind, "no_observable_change");
     assert.equal(f.registry.writes.length, 1, "An unobserved reference write must not trigger a retry");
     assert.deepEqual(f.registry.writes[0].arguments, ["groove", "id", 0]);
+});
+
+test("Live 13 refuses step, missing or invalid types before dispatch, including previews", () => {
+    for (const type of [1, 2, false, "0", undefined]) {
+        const f = fixture();
+        f.registry.hostMajor = 13;
+        const clip = f.registry.byType.Clip;
+        if (type !== undefined) {
+            clip.members = {...clip.members, midi_clip_type: {name: "midi_clip_type", kind: "properties"}};
+            clip.values.midi_clip_type = type;
+        }
+        const profile = request("Clip", "resolve", undefined, {}, f).target.clip_profile;
+        assert.equal(profile.notes_supported, false);
+        assert.equal(profile.clip_kind, type === 1 ? "step_sequencer" : "unknown");
+        for (const dry_run of [true, false]) {
+            const r = request("Clip", "call", "remove_notes_by_id", {arguments: [[7]], dry_run}, f);
+            assert.equal(r.code, "unsupported");
+        }
+        assert.equal(f.registry.calls.length, 0);
+    }
+});
+
+test("Live 13 rechecks clip type after a valid preview", () => {
+    const f = fixture();
+    f.registry.hostMajor = 13;
+    const clip = f.registry.byType.Clip;
+    clip.members = {...clip.members, midi_clip_type: {name: "midi_clip_type", kind: "properties"}};
+    clip.values.midi_clip_type = 0;
+    assert.equal(request("Clip", "call", "remove_notes_by_id", {arguments: [[7]]}, f).status, "preview");
+    clip.values.midi_clip_type = 1;
+    assert.equal(request("Clip", "call", "remove_notes_by_id", {arguments: [[7]], dry_run: false}, f).code, "unsupported");
+    assert.equal(f.registry.calls.length, 0);
 });

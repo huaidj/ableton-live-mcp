@@ -10,7 +10,7 @@ from pathlib import Path
 
 ORIGINAL = "d7fc014b46560ddd5418b71c2a7b8cffaee111e632f95ef00ea5dc4f200e9867"
 PATCHED = "59ef094c4c8b5e82aa38588f01372989349e03da0830c9354e2bcd99b6cca333"
-ADAPTER = "c18db8ef80656b38b53bf4897142c02c939298e942ee2ca29a91ce56a9067fc5"
+ADAPTER = "21588a3e44865988027ab86dcbccf12e82c1f68da0a7d77f06fe3b061bf0c0b9"
 HERE = Path(__file__).resolve().parent
 PACKAGE = HERE.parents[1] / "ableton_live_mcp"
 BACKUP = "core.py.pre-fullapi2.bak"

@@ -19,6 +19,8 @@ TREE = ast.parse(SCRIPT.read_text(encoding="utf-8"))
 SOURCE_CLASS = next(n for n in TREE.body if isinstance(n, ast.ClassDef) and n.name == "AbletonMCP")
 EXTRA_METHODS = {
     "_get_clip_snapshot",
+    "_replace_all_notes",
+    "_edit_notes",
     "_get_test_context",
     "_modify_notes_by_id",
     "_get_device_test_state",
@@ -580,3 +582,37 @@ def test_max_banks_report_explicit_actions_unavailable_instead_of_guessing(setup
     result = f.bridge._get_max_device_info(0, 0)
     assert result["banks"] == [{"index": 0, "name": "Controls", "parameter_indices": [0, -1]}]
     assert result["m4l_action_status"]["supported"] is False
+
+
+@pytest.mark.parametrize("kind", [1, 42, "0", False, None, "missing"])
+def test_live13_unsupported_clip_never_touches_notes(setup_bridge, kind):
+    b, clip = setup_bridge.bridge, setup_bridge.session
+    b._live_version = lambda: "13.0.0"
+    if kind != "missing":
+        clip.midi_clip_type = kind
+    before = stored_state(clip)
+    clip.remove_notes_extended = clip.add_new_notes = lambda *_: pytest.fail("native mutation")
+    snap = b._get_clip_snapshot(0, 0)
+    assert snap["metadata"]["clip_kind"] == ("step_sequencer" if kind == 1 else "unknown")
+    assert snap["notes"] is snap["note_count"] is None
+    assert not snap["notes_included"] and not snap["metadata"]["notes_supported"]
+    calls = [
+        lambda: b._replace_all_notes(clip, []),
+        lambda: b._edit_notes(0, 0, [], []),
+        lambda: b._modify_notes_by_id(
+            0, 0, [{"note_id": 101, "velocity": 10}], snap["fingerprint"], dry_run=False
+        ),
+    ]
+    for call in calls:
+        with pytest.raises(ValueError, match="piano roll"):
+            call()
+    assert clip.get_count == 0 and stored_state(clip) == before
+
+
+def test_piano_and_legacy_are_separate(setup_bridge):
+    b, clip = setup_bridge.bridge, setup_bridge.session
+    assert b._get_clip_snapshot(0, 0)["metadata"]["clip_kind"] == "legacy"
+    b._live_version = lambda: "13.0b32"
+    clip.midi_clip_type = 0
+    result = b._get_clip_snapshot(0, 0)
+    assert result["metadata"]["clip_kind"] == "piano_roll" and result["note_count"] > 0

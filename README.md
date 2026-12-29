@@ -2,6 +2,10 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Download the Agent build](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-agent.1) · [Tool list](TOOLS.md) · [Live test results](NATIVE_VALIDATION.md)
 
+> **Live 13 preview on this branch** · The release links below point to the stable build. For this preview, run `uv venv --python 3.12` and `uv pip install .` from this checkout. Keep its Remote Script and Max files together in an isolated test library. Live 13 host testing is pending.
+>
+> Inspect `clip_kind` and `notes_supported` before editing. The [Live 13 notes](https://www.ableton.com/en/release-notes/live-13-beta/) document `midi_clip_type`. The provisional values 0 for piano roll and 1 for step sequencer follow a [community implementation](https://github.com/ahujasid/ableton-mcp/blob/main/MCP_Server/server.py). Step sequences and unknown types block note operations. Earlier hosts can use legacy MIDI when the property is absent.
+
 Ask an agent for the tempo, tracks and devices in a Live Set, or inspect saved projects from a terminal. Once connected, you can edit MIDI, automation and device parameters. Use a copy of the Set for first writes.
 
 | Interface | Use it for | Start here |
