@@ -1,23 +1,37 @@
-# Ableton Live MCP + CLI · Full LOM
+# Ableton Live · MCP, CLI and Agent Skill
 
-[简体中文](README.zh-CN.md) · [175 tools](TOOLS.md) · [Live test results](NATIVE_VALIDATION.md) · [Similar projects](RELATED_PROJECTS.md) · [License](LICENSE)
+**English** · [简体中文](README.zh-CN.md) · [Download the Agent build](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-agent.1) · [Tool list](TOOLS.md) · [Live test results](NATIVE_VALIDATION.md)
 
-Inspect a Live Set, build a drum pattern, edit MIDI by note ID, automate a device or record an internal audio track. An agent can use MCP over stdio. A shell script can use the same tools through a JSON command line.
+Ask an agent for the tempo, tracks and devices in a Live Set, or inspect saved projects from a terminal. Once connected, you can edit MIDI, automation and device parameters. Use a copy of the Set for first writes.
 
-This is HuaiDJ’s independent development branch of [wstierhout/ableton-live-mcp](https://github.com/wstierhout/ableton-live-mcp). It uses a **Python MIDI Remote Script** and an optional **Max for Live LiveAPI** device. Both expose parts of the [Live Object Model](https://docs.cycling74.com/apiref/lom/). The separate [Ableton Extensions SDK](https://www.ableton.com/en/live/extensions/) runs JavaScript extensions. This branch has no dependency on that SDK.
+| Interface | Use it for | Start here |
+| --- | --- | --- |
+| MCP | Give a local assistant access to the enabled tools | `uv run --no-sync python scripts/agent.py` prints the host config |
+| CLI | Query, preview and verify from scripts | `ableton-live-mcp list` and `describe TOOL` |
+| [Agent Skill](.agents/skills/huaidj-ableton-live-mcp/SKILL.md) | Choose operations and check write permissions | [Tools by policy](.agents/skills/huaidj-ableton-live-mcp/references/tools.md) |
 
-**Status** · Tested on Windows with Live 12.4.16 Suite. The CLI lists 175 MCP tools and permits 172 through one-shot or session mode. The [native ledger](api/native_evidence.csv) distinguishes reads, listener registration, previews and actual calls. Some actions require a specific device or hardware. Use a disposable Set for first writes.
+The full registry has 175 tools. The CLI permits 172, with safeguards for save and undo history. This HuaiDJ branch builds on [wstierhout/ableton-live-mcp](https://github.com/wstierhout/ableton-live-mcp). It uses a Python Remote Script and an optional Max for Live device to access the [Live Object Model](https://docs.cycling74.com/apiref/lom/).
 
-## Install this branch
+## Try an offline query
 
-You need Git, [uv](https://docs.astral.sh/uv/) and Python 3.10 or later. These commands use the locked checkout. Installing the upstream package from PyPI gives you a different build.
+Use Git, [uv](https://docs.astral.sh/uv/) and Python 3.10 or newer. The tag below pins the HuaiDJ build. The PyPI package belongs to the upstream project.
 
 ```sh
-git clone --branch feat/full-lom-api --single-branch https://github.com/huaidj/ableton-live-mcp.git
+git clone --branch v1.8.1-fullapi.2-agent.1 --depth 1 https://github.com/huaidj/ableton-live-mcp.git
 cd ableton-live-mcp
-uv sync --frozen
-uv run --frozen ableton-live-mcp list
-uv run --frozen ableton-live-mcp install
+uv sync --frozen --no-editable
+uv run --no-sync ableton-live-mcp call lom_describe --args '{"object_type":"Song","member":"tempo"}'
+uv run --no-sync python scripts/agent.py
+```
+
+The first query returns the definition of Song.tempo with Live closed. The last command prints MCP settings for this computer. Hosts with repository Skill discovery use `.agents/skills`. To copy the Skill into a personal Codex folder, run `uv run --no-sync python scripts/agent.py --skills-dir ~/.codex/skills`. Existing Skills are preserved.
+
+Connect to local Live on Windows, Intel Macs or Apple silicon Macs. Linux and the [cloud development container](.devcontainer/devcontainer.json) support agent tools, offline queries and simulations. The [four-platform workflow](.github/workflows/agent-interfaces.yml) boots MCP from a wheel and checks all three interfaces. The [native evidence](api/native_evidence.csv) records earlier tests on Windows with Live 12.4.16.
+
+## Connect to Live locally
+
+```sh
+uv run --no-sync ableton-live-mcp install
 ```
 
 1. If Live uses a custom library, pass `--user-library` and its full absolute directory to both `install` and `doctor`. Review any existing version before using `--replace`. The installer keeps recovery copies.
@@ -25,15 +39,15 @@ uv run --frozen ableton-live-mcp install
 3. Open a test Set, then run the two checks below. A successful doctor checks the installed files and running version. The second command reads actual transport and track counts.
 
 ```sh
-uv run --frozen ableton-live-mcp doctor --json
-uv run --frozen ableton-live-mcp call get_session_info
+uv run --no-sync ableton-live-mcp doctor --json
+uv run --no-sync ableton-live-mcp call get_session_info
 ```
 
 Already using [AgentBridge](https://github.com/huaidj/live-agent-bridge)? An [optional Windows co-host](integration/agentbridge/README.md) can run the Python handlers under a compatible AgentBridge 1.0.0. Choose one owner for port 9877. When co-hosting, leave the additional control surface unassigned.
 
 ### Optional Max backend
 
-Run `uv run --frozen ableton-live-mcp install-max`. Keep the six companion files together. Load **one** `LOM_API_Bridge.amxd` from User Library → Presets → MIDI Effects → LOM API Bridge on a MIDI track in the target Set. This needs Max for Live. If another version is installed, use `--destination` with an unused directory and load that exact copy. Only one instance can own port 9878. [Device and protocol](max_bridge/README.md)
+Run `uv run --no-sync ableton-live-mcp install-max`. Keep the six companion files together. Load **one** `LOM_API_Bridge.amxd` from User Library → Presets → MIDI Effects → LOM API Bridge on a MIDI track in the target Set. This needs Max for Live. If another version is installed, use `--destination` with an unused directory and load that exact copy. Only one instance can own port 9878. [Device and protocol](max_bridge/README.md)
 
 ## Connect an agent
 
@@ -42,7 +56,7 @@ Use the absolute executable from this checkout. Running it **without arguments**
 ```json
 {
   "mcpServers": {
-    "ableton": {
+    "AbletonMCP": {
       "command": "D:/MusicTools/ableton-live-mcp/.venv/Scripts/ableton-live-mcp.exe",
       "args": []
     }
@@ -61,18 +75,18 @@ Restart the client after updating the server. To narrow the tool list, set the c
 Run these from the checkout. JSON examples work in PowerShell 7 and POSIX shells. Use `--stdin` for file input or shell quoting problems.
 
 ```sh
-uv run --frozen ableton-live-mcp describe get_clip_snapshot
-uv run --frozen ableton-live-mcp call get_test_context
-uv run --frozen ableton-live-mcp call get_session_snapshot
-uv run --frozen ableton-live-mcp call lom_get --args '{"backend":"max","path":"live_set","object_type":"Song","member":"tempo"}'
+uv run --no-sync ableton-live-mcp describe get_clip_snapshot
+uv run --no-sync ableton-live-mcp call get_test_context
+uv run --no-sync ableton-live-mcp call get_session_snapshot
+uv run --no-sync ableton-live-mcp call lom_get --args '{"backend":"max","path":"live_set","object_type":"Song","member":"tempo"}'
 ```
 
 For a write, first verify that track 0 is a MIDI track and slot 0 is empty in a throwaway Set. The grid command **replaces notes** in an occupied slot. Indices start at zero. Musical positions use beats.
 
 ```sh
-uv run --frozen ableton-live-mcp call get_track_info --args '{"track_index":0}'
-uv run --frozen ableton-live-mcp call write_drum_grid --write --args '{"track_index":0,"clip_index":0,"grid":"kick: X...X...X...X...\nsnare: ....x.......x..."}'
-uv run --frozen ableton-live-mcp call get_clip_snapshot --args '{"track_index":0,"clip_index":0}'
+uv run --no-sync ableton-live-mcp call get_track_info --args '{"track_index":0}'
+uv run --no-sync ableton-live-mcp call write_drum_grid --write --args '{"track_index":0,"clip_index":0,"grid":"kick: X...X...X...X...\nsnare: ....x.......x..."}'
+uv run --no-sync ableton-live-mcp call get_clip_snapshot --args '{"track_index":0,"clip_index":0}'
 ```
 
 | Mode | Behavior |
@@ -100,12 +114,15 @@ Use the returned `target.identity` as `expected_identity` on the same backend. F
 
 ## Development
 
+After changing tools, reinstall the checkout and run `uv run --no-sync python scripts/agent.py --sync` to update the Skill index before checking it.
+
 ```sh
-uv sync --frozen --extra dev
-uv run --frozen --extra dev pytest -q
-uv run --frozen --extra dev ruff check .
-uv run --frozen --extra dev ruff format --check .
-uv run --frozen python scripts/audit_lom_coverage.py --check
+uv sync --frozen --no-editable --extra dev
+uv run --no-sync python scripts/agent.py --check
+uv run --no-sync pytest -q
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync python scripts/audit_lom_coverage.py --check
 node --test max_bridge/tests/runtime.test.js
 ```
 

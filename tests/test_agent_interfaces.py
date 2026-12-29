@@ -2,14 +2,13 @@
 
 import asyncio
 import json
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp.client.stdio import get_default_environment, stdio_client
 
 ROOT = Path(__file__).resolve().parents[1]
 OFFLINE = "lom_describe"
@@ -28,9 +27,8 @@ async def probe(config, env, workdir):
 
 
 def test_packaged_interfaces(tmp_path):
-    env = dict(os.environ)
-    for key in ("PYTHONPATH", "ABLETON_TOOLSETS"):
-        env.pop(key, None)
+    env = get_default_environment()
+    env.update(PYTHONUTF8="1")
     env.update(
         ABLETON_MCP_WARMUP="0",
         AGENT_BRIDGE_WARMUP="0",

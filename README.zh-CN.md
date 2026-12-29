@@ -1,23 +1,37 @@
-# Ableton Live MCP 与命令行工具 · Full LOM
+# Ableton Live · MCP、CLI 与 Skill
 
-[English](README.md) · [175 个工具](TOOLS.md) · [实机验收](NATIVE_VALIDATION.md) · [同类项目](RELATED_PROJECTS.md) · [许可证](LICENSE)
+[English](README.md) · **简体中文** · [下载 Agent 版](https://github.com/huaidj/ableton-live-mcp/releases/tag/v1.8.1-fullapi.2-agent.1) · [工具清单](TOOLS.md) · [实机记录](NATIVE_VALIDATION.md)
 
-让 AI 读取工程、写鼓点、按音符 ID 微调节奏、绘制自动化，或者把工程内某条轨道录成 WAV。支持 MCP 的 Agent 可以直接连接，脚本也能通过命令行调用同一套工具。
+用一句话查看当前 Live 工程的速度、轨道和设备，或在终端批量检查已保存的工程。接入后可以编辑 MIDI、自动化和设备参数。首次写入请用工程副本。
 
-这是 HuaiDJ 基于 [wstierhout/ableton-live-mcp](https://github.com/wstierhout/ableton-live-mcp) 开发的独立分支。Live 端使用 **Python MIDI Remote Script**，可选配 **Max for Live LiveAPI** 设备。两条路径都能访问 [Live 对象模型（LOM）](https://docs.cycling74.com/apiref/lom/)。Ableton 另有一套运行 JavaScript 扩展的 [Extensions SDK](https://www.ableton.com/en/live/extensions/)，本分支没有使用那套 SDK。
+| 入口 | 适合的任务 | 从这里开始 |
+| --- | --- | --- |
+| MCP | 让助手调用当前启用的工具 | `uv run --no-sync python scripts/agent.py` 输出本机配置 |
+| CLI | 在脚本中执行查询、预览和回读 | `ableton-live-mcp list` 和 `describe TOOL` |
+| [Agent Skill](.agents/skills/huaidj-ableton-live-mcp/SKILL.md) | 让 Agent 根据工具清单选择合适的操作 | [按权限查看工具](.agents/skills/huaidj-ableton-live-mcp/references/tools.md) |
 
-在 Windows 版 Live 12.4.16 Suite 上做过实机验证。命令行可查询 175 个工具，其中 172 个允许通过单次调用或连续会话执行。不同设备、工程和硬件的能力各有差异，详见[逐项记录](api/native_evidence.csv)。
+完整目录有 175 个工具。CLI 可执行其中 172 个，保留保存与撤销保护。项目基于 [wstierhout/ableton-live-mcp](https://github.com/wstierhout/ableton-live-mcp)，使用 Python Remote Script 和可选的 Max for Live 设备访问 [Live 对象模型](https://docs.cycling74.com/apiref/lom/)。
 
-## 安装
+## 先做一次离线查询
 
-准备 Git、[uv](https://docs.astral.sh/uv/) 和 Python 3.10 以上版本。请从本分支安装。PyPI 上的同名包属于上游，功能会有区别。
+准备 Git、[uv](https://docs.astral.sh/uv/) 和 Python 3.10 或更高版本。使用下方固定版本获取 HuaiDJ 分支。PyPI 同名包属于上游。
 
 ```sh
-git clone --branch feat/full-lom-api --single-branch https://github.com/huaidj/ableton-live-mcp.git
+git clone --branch v1.8.1-fullapi.2-agent.1 --depth 1 https://github.com/huaidj/ableton-live-mcp.git
 cd ableton-live-mcp
-uv sync --frozen
-uv run --frozen ableton-live-mcp list
-uv run --frozen ableton-live-mcp install
+uv sync --frozen --no-editable
+uv run --no-sync ableton-live-mcp call lom_describe --args '{"object_type":"Song","member":"tempo"}'
+uv run --no-sync python scripts/agent.py
+```
+
+第一条查询返回 Song 的 tempo 定义，无需启动 Live。最后一条打印本机 MCP 配置。使用项目内 Skill 的客户端会在 `.agents/skills` 中发现它。需要复制到 Codex 的个人目录时，运行 `uv run --no-sync python scripts/agent.py --skills-dir ~/.codex/skills`。已有同名 Skill 会保留。
+
+Windows、Intel Mac 和 Apple Silicon Mac 可连接本机 Live。Linux 和[云端开发容器](.devcontainer/devcontainer.json)可运行 Agent、离线查询和模拟测试。[四平台检查](.github/workflows/agent-interfaces.yml)从 wheel 启动 MCP 并比对三端工具。历史 Windows Live 12.4.16 的[逐项实机记录](api/native_evidence.csv)单独保留。
+
+## 连接本机 Live
+
+```sh
+uv run --no-sync ableton-live-mcp install
 ```
 
 1. 如果移动过用户库，在 `install` 和 `doctor` 后面都加上 `--user-library` 和用户库的完整绝对路径。已有不同版本时，先检查再选择是否使用 `--replace`。安装器会保留被替换文件的恢复副本。
@@ -25,15 +39,15 @@ uv run --frozen ableton-live-mcp install
 3. 打开一个独立测试工程，运行下面两条命令。第一条核对安装文件和运行版本，第二条读取实际速度、播放状态和轨道数量。
 
 ```sh
-uv run --frozen ableton-live-mcp doctor --json
-uv run --frozen ableton-live-mcp call get_session_info
+uv run --no-sync ableton-live-mcp doctor --json
+uv run --no-sync ableton-live-mcp call get_session_info
 ```
 
 **已经在用 [AgentBridge](https://github.com/huaidj/live-agent-bridge)？** Windows 上兼容的 1.0.0 版本可选用[共用宿主方案](integration/agentbridge/README.md)。共用时保留 AgentBridge，额外的控制界面留空。端口 9877 只能由一套服务占用。
 
 ### 需要 Max 后端时
 
-运行 `uv run --frozen ableton-live-mcp install-max`。保持生成的六个文件在同一目录，从用户库的 `Presets/MIDI Effects/LOM API Bridge` 把一个 `LOM_API_Bridge.amxd` 放到目标工程的 MIDI 轨上。需要 Max for Live。若已安装别的版本，用 `--destination` 指向独立目录，再加载那个目录里的设备。同一时间只能有一个实例监听 9878。[设备与通信说明](max_bridge/README.md)
+运行 `uv run --no-sync ableton-live-mcp install-max`。保持生成的六个文件在同一目录，从用户库的 `Presets/MIDI Effects/LOM API Bridge` 把一个 `LOM_API_Bridge.amxd` 放到目标工程的 MIDI 轨上。需要 Max for Live。若已安装别的版本，用 `--destination` 指向独立目录，再加载那个目录里的设备。同一时间只能有一个实例监听 9878。[设备与通信说明](max_bridge/README.md)
 
 ## 接入 Agent
 
@@ -42,7 +56,7 @@ uv run --frozen ableton-live-mcp call get_session_info
 ```json
 {
   "mcpServers": {
-    "ableton": {
+    "AbletonMCP": {
       "command": "D:/MusicTools/ableton-live-mcp/.venv/Scripts/ableton-live-mcp.exe",
       "args": []
     }
@@ -61,18 +75,18 @@ uv run --frozen ableton-live-mcp call get_session_info
 以下示例在项目目录运行，适用于 PowerShell 7 和常见的 macOS 终端。遇到引号转义问题，可以通过 `--stdin` 传入 UTF-8 JSON。
 
 ```sh
-uv run --frozen ableton-live-mcp describe get_clip_snapshot
-uv run --frozen ableton-live-mcp call get_test_context
-uv run --frozen ableton-live-mcp call get_session_snapshot
-uv run --frozen ableton-live-mcp call lom_get --args '{"backend":"max","path":"live_set","object_type":"Song","member":"tempo"}'
+uv run --no-sync ableton-live-mcp describe get_clip_snapshot
+uv run --no-sync ableton-live-mcp call get_test_context
+uv run --no-sync ableton-live-mcp call get_session_snapshot
+uv run --no-sync ableton-live-mcp call lom_get --args '{"backend":"max","path":"live_set","object_type":"Song","member":"tempo"}'
 ```
 
 下面的例子会写入鼓点。请在独立工程里确认第 1 轨是 MIDI 轨且第 1 个槽位为空。**已有音符会被替换**。轨道、场景和设备编号从 0 开始，音乐位置以拍为单位。
 
 ```sh
-uv run --frozen ableton-live-mcp call get_track_info --args '{"track_index":0}'
-uv run --frozen ableton-live-mcp call write_drum_grid --write --args '{"track_index":0,"clip_index":0,"grid":"kick: X...X...X...X...\nsnare: ....x.......x..."}'
-uv run --frozen ableton-live-mcp call get_clip_snapshot --args '{"track_index":0,"clip_index":0}'
+uv run --no-sync ableton-live-mcp call get_track_info --args '{"track_index":0}'
+uv run --no-sync ableton-live-mcp call write_drum_grid --write --args '{"track_index":0,"clip_index":0,"grid":"kick: X...X...X...X...\nsnare: ....x.......x..."}'
+uv run --no-sync ableton-live-mcp call get_clip_snapshot --args '{"track_index":0,"clip_index":0}'
 ```
 
 | 命令 | 用途 |
@@ -100,12 +114,15 @@ uv run --frozen ableton-live-mcp call get_clip_snapshot --args '{"track_index":0
 
 ## 开发与复核
 
+更新工具后重新安装，在检查前运行 `uv run --no-sync python scripts/agent.py --sync` 更新 Skill 索引。
+
 ```sh
-uv sync --frozen --extra dev
-uv run --frozen --extra dev pytest -q
-uv run --frozen --extra dev ruff check .
-uv run --frozen --extra dev ruff format --check .
-uv run --frozen python scripts/audit_lom_coverage.py --check
+uv sync --frozen --no-editable --extra dev
+uv run --no-sync python scripts/agent.py --check
+uv run --no-sync pytest -q
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync python scripts/audit_lom_coverage.py --check
 node --test max_bridge/tests/runtime.test.js
 ```
 
